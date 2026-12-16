@@ -155,6 +155,10 @@ void CTitleEvaluator::EvaluateScrapedGameInfo() {
 // The other in-out-parameters must be initialized with kUndefined now
 // (or with the empty string). This value represents the same information.
 bool CTitleEvaluator::ProcessTitle(CString title, CString ttlimits_format) {
+  // Missing ttlimitsX (empty format): not supported by the tablemap.
+  // Otherwise the empty format "matches perfectly"
+  // and writes undefined values back, e.g. kUndefined over a known NL.
+  if (ttlimits_format.IsEmpty()) return false;
   // Temp results
   // We only copy them back if title and format match perfectly
   CString new_handnumber = "";
@@ -407,7 +411,7 @@ bool CTitleEvaluator::ProcessTitle(CString title, CString ttlimits_format) {
   if (p_table_state->_s_limit_info.ante() <= kUndefinedZero) {
     p_table_state->_s_limit_info._ante.SetValue(new_ante);
   }
-  if (p_table_state->_s_limit_info.limit() <= kUndefinedZero) {
+  if (p_table_state->_s_limit_info.limit() == kGametypeUnknown) {
     p_table_state->_s_limit_info._limit = new_limit;
   }
   if (p_table_state->_s_limit_info._sb_bb.GetValue() <= kUndefinedZero) {

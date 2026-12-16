@@ -29,7 +29,7 @@ void CLimitInfo::Reset() {
   _ante.Reset();
   _sb_bb.Reset();
   _bb_BB.Reset();
-  _limit = kUndefinedZero;
+  _limit = kGametypeUnknown;
   _buyin.Reset();
   _prizepool.Reset();
   _prizepoolmultiplier.Reset();
