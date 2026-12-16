@@ -153,6 +153,7 @@ class CTablemap {
 	const int swagconfirmationmethod() { return GetTMSymbol("betsizeconfirmationmethod", BETCONF_ENTER); }
 	const int buttonclickmethod()	     { return GetTMSymbol("buttonclickmethod", BUTTON_SINGLECLICK); }
 	const int betpotmethod()		       { return GetTMSymbol("betpotmethod", BETPOT_DEFAULT); }
+  const int capturemethod()          { return GetTMSymbol("capturemethod", 0); }
   const int cardscrapemethod()       { return GetTMSymbol("cardscrapemethod", 0); }
 	const int HandNumberMinExpectedDigits()	{ return GetTMSymbol("handnumber_min_expected_digits", 0); }
 	const int HandNumberMaxExpectedDigits() { return GetTMSymbol("handnumber_max_expected_digits", 0); }

@@ -31,6 +31,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SciLexer", "scintilla\vcbui
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Reference Mouse DLL", "Reference Mouse DLL\Reference Mouse DLL.vcxproj", "{03DE5C1C-773F-47CF-AD7C-470F68C6400E}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Reference Capture DLL", "Reference Capture DLL\Reference Capture DLL.vcxproj", "{6B1C8A52-9E0D-4E57-8C53-2F6A1D7B90E4}"
+EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Reference Keyboard DLL", "Reference Keyboard DLL\Reference Keyboard DLL.vcxproj", "{D71CCB48-1C2C-409E-9801-5AB37714ED68}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "PokerTracker_Query_Definitions", "PokerTracker_Query_Definitions\pokertracker_query_definitions.vcxproj", "{DAE7979B-3014-4B86-8EFD-FA155A58FE78}"
@@ -154,6 +156,16 @@ Global
 		{03DE5C1C-773F-47CF-AD7C-470F68C6400E}.Release|Any CPU.ActiveCfg = Release|Win32
 		{03DE5C1C-773F-47CF-AD7C-470F68C6400E}.Release|Win32.ActiveCfg = Release|Win32
 		{03DE5C1C-773F-47CF-AD7C-470F68C6400E}.Release|Win32.Build.0 = Release|Win32
+		{6B1C8A52-9E0D-4E57-8C53-2F6A1D7B90E4}.Debug|Any CPU.ActiveCfg = Debug|Win32
+		{6B1C8A52-9E0D-4E57-8C53-2F6A1D7B90E4}.Debug|Win32.ActiveCfg = Debug|Win32
+		{6B1C8A52-9E0D-4E57-8C53-2F6A1D7B90E4}.Debug|Win32.Build.0 = Debug|Win32
+		{6B1C8A52-9E0D-4E57-8C53-2F6A1D7B90E4}.Release - Optimized|Any CPU.ActiveCfg = Release|Win32
+		{6B1C8A52-9E0D-4E57-8C53-2F6A1D7B90E4}.Release - Optimized|Any CPU.Build.0 = Release|Win32
+		{6B1C8A52-9E0D-4E57-8C53-2F6A1D7B90E4}.Release - Optimized|Win32.ActiveCfg = Release|Win32
+		{6B1C8A52-9E0D-4E57-8C53-2F6A1D7B90E4}.Release - Optimized|Win32.Build.0 = Release|Win32
+		{6B1C8A52-9E0D-4E57-8C53-2F6A1D7B90E4}.Release|Any CPU.ActiveCfg = Release|Win32
+		{6B1C8A52-9E0D-4E57-8C53-2F6A1D7B90E4}.Release|Win32.ActiveCfg = Release|Win32
+		{6B1C8A52-9E0D-4E57-8C53-2F6A1D7B90E4}.Release|Win32.Build.0 = Release|Win32
 		{D71CCB48-1C2C-409E-9801-5AB37714ED68}.Debug|Any CPU.ActiveCfg = Debug|Win32
 		{D71CCB48-1C2C-409E-9801-5AB37714ED68}.Debug|Win32.ActiveCfg = Debug|Win32
 		{D71CCB48-1C2C-409E-9801-5AB37714ED68}.Debug|Win32.Build.0 = Debug|Win32
