@@ -33,7 +33,7 @@ CString ListOfSymbols() {
   list += RangeOfSymbols("i%ibuttonhotkey", 0, 9);
   list += RangeOfSymbols("i%ibuttondefaultlabel", 0, 9);
   list += RangeOfSymbols("i86%ibuttonclickmethod", 0, 9);
-  list += RangeOfSymbols("t%itype", 0, 3);
+  list += RangeOfSymbols("t%itype", 0, 7);
   list += "allinconfirmationmethod ";
   list += "betpotmethod ";
   list += "betpot_2_1buttonhotkey ";
@@ -49,6 +49,7 @@ CString ListOfSymbols() {
   list += "betsizeselectionmethod ";
   list += "buttonclickmethod ";
   list += "c0limits ";
+  list += "capturemethod ";
   list += "cardscrapemethod ";
   list += "chipscrapemethod ";
   list += "islobby ";

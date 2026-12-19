@@ -83,6 +83,13 @@ class CScraper : public CSpaceOptimizedGlobalObject {
  private:
   void ResetLimitInfo();
  private:
+  // Optional capture.dll, see CScraper.cpp
+  void StartCaptureIfRequired();
+  void StopCapture();
+  bool UpdateCapture();
+  HDC GetTableDC();
+  void ReleaseTableDC(HDC hdc);
+ private:
 #define ENT CSLock lock(m_critsec);
   void delete_entire_window_cur() { ENT DeleteObject(_entire_window_cur);}
 #undef ENT
@@ -98,6 +105,9 @@ class CScraper : public CSpaceOptimizedGlobalObject {
  private:
 	HBITMAP			_entire_window_last;
   HBITMAP			_entire_window_cur;
+ private:
+  bool _capture_required;
+  HDC _capture_dc;
 };
 
 extern CScraper *p_scraper;

@@ -37,6 +37,8 @@
 #include "CTitleEvaluator.h"
 #include "..\CTransform\CTransform.h"
 #include "..\CTransform\hash\lookup3.h"
+#include "..\DLLs\WindowFunctions_DLL\window_functions.h"
+#include "..\Reference Capture DLL\capturedll.h"
 
 #include "MainFrm.h"
 #include "OpenHoldem.h"
@@ -44,7 +46,7 @@
 CScraper *p_scraper = NULL;
 
 #define __HDC_HEADER 		HBITMAP		old_bitmap = NULL; \
-	HDC				hdc = GetDC(p_autoconnector->attached_hwnd()); \
+	HDC				hdc = GetTableDC(); \
 	HDC				hdcScreen = CreateDC("DISPLAY", NULL, NULL, NULL); \
 	HDC				hdcCompatible = CreateCompatibleDC(hdcScreen); \
   ++_leaking_GDI_objects;
@@ -52,14 +54,21 @@ CScraper *p_scraper = NULL;
 #define __HDC_FOOTER_ATTENTION_HAS_TO_BE_CALLED_ON_EVERY_FUNCTION_EXIT_OTHERWISE_MEMORY_LEAK \
   DeleteDC(hdcCompatible); \
 	DeleteDC(hdcScreen); \
-	ReleaseDC(p_autoconnector->attached_hwnd(), hdc); \
+	ReleaseTableDC(hdc); \
   --_leaking_GDI_objects;
+
+// capture.dll, only needed for tablemaps with s$capturemethod = 1
+static start_capture_t dll_start_capture = NULL;
+static update_capture_t dll_update_capture = NULL;
+static stop_capture_t dll_stop_capture = NULL;
 
 CScraper::CScraper(void) {
 	p_table_state->Reset();
   _leaking_GDI_objects = 0;
   total_region_counter = 0;
   identical_region_counter = 0;
+  _capture_required = false;
+  _capture_dc = NULL;
 }
 
 CScraper::~CScraper(void) {
@@ -789,6 +798,46 @@ void CScraper::ScrapeLimits() {
   p_title_evaluator->EvaluateScrapedGameInfo(); 
 }
 
+// Some poker-clients draw with the graphics-card and BitBlt()
+// from the table only returns a black or frozen picture.
+// For tablemaps with s$capturemethod = 1 capture.dll provides
+// a memory-DC with the live picture. BitBlt() works as always.
+void CScraper::StartCaptureIfRequired() {
+  _capture_required = (p_tablemap->capturemethod() == 1);
+  if (!_capture_required) return;
+  HMODULE capture_dll = LoadLibrary("capture.dll");
+  if (capture_dll != NULL) {
+    dll_start_capture = (start_capture_t)GetProcAddress(capture_dll, "StartCapture");
+    dll_update_capture = (update_capture_t)GetProcAddress(capture_dll, "UpdateCapture");
+    dll_stop_capture = (stop_capture_t)GetProcAddress(capture_dll, "StopCapture");
+  }
+  if (dll_start_capture && dll_update_capture && dll_stop_capture) {
+    _capture_dc = dll_start_capture(p_autoconnector->attached_hwnd());
+  } else {
+    MessageBox_Error_Warning("Unable to load capture.dll", "OpenHoldem capture.dll ERROR");
+  }
+}
+
+void CScraper::StopCapture() {
+  if (_capture_dc != NULL) dll_stop_capture();
+  _capture_dc = NULL;
+  _capture_required = false;
+}
+
+// Once per heartbeat. False if capture.dll is required, but missing.
+bool CScraper::UpdateCapture() {
+  if (_capture_dc != NULL) dll_update_capture();
+  return (!_capture_required || (_capture_dc != NULL));
+}
+
+HDC CScraper::GetTableDC() {
+  return (_capture_dc ? _capture_dc : GetDC(p_autoconnector->attached_hwnd()));
+}
+
+void CScraper::ReleaseTableDC(HDC hdc) {
+  if (hdc != _capture_dc) ReleaseDC(p_autoconnector->attached_hwnd(), hdc);
+}
+
 void CScraper::CreateBitmaps(void) {
 	HDC				hdcScreen = CreateDC("DISPLAY", NULL, NULL, NULL);
 
@@ -808,9 +857,11 @@ void CScraper::CreateBitmaps(void) {
 	}
 
 	DeleteDC(hdcScreen);
+  StartCaptureIfRequired();
 }
 
 void CScraper::DeleteBitmaps(void) {
+  StopCapture();
 	// Whole window
 	DeleteObject(_entire_window_last);
   delete_entire_window_cur();
@@ -825,7 +876,7 @@ void CScraper::DeleteBitmaps(void) {
 
 // This is the chip scrape routine
 const double CScraper::DoChipScrape(RMapCI r_iter) {
-	HDC				hdc = GetDC(p_autoconnector->attached_hwnd());
+	HDC				hdc = GetTableDC();
 
 	int				j = 0, stackindex = 0, chipindex = 0;
 	int				hash_type = 0, pixcount = 0, chipwidth = 0, chipheight = 0;
@@ -852,7 +903,7 @@ const double CScraper::DoChipScrape(RMapCI r_iter) {
 	// Check for bad parameters
 	if (r_iter == p_tablemap->r$()->end())
 	{
-		ReleaseDC(p_autoconnector->attached_hwnd(), hdc);
+		ReleaseTableDC(hdc);
 		return 0.;
 	}
 
@@ -865,7 +916,7 @@ const double CScraper::DoChipScrape(RMapCI r_iter) {
 
 	else
 	{
-		ReleaseDC(p_autoconnector->attached_hwnd(), hdc);
+		ReleaseTableDC(hdc);
 		return 0.;
 	}
 
@@ -874,7 +925,7 @@ const double CScraper::DoChipScrape(RMapCI r_iter) {
 	r_start = p_tablemap->r$()->find(s.GetString());
 	if (r_start == p_tablemap->r$()->end())
 	{
-		ReleaseDC(p_autoconnector->attached_hwnd(), hdc);
+		ReleaseTableDC(hdc);
 		return 0.;
 	}
 
@@ -1024,7 +1075,7 @@ const double CScraper::DoChipScrape(RMapCI r_iter) {
 	DeleteDC(hdcCompat);
 	DeleteDC(hdcScreen);
 
-	ReleaseDC(p_autoconnector->attached_hwnd(), hdc);
+	ReleaseTableDC(hdc);
 	return result;
 }
 
@@ -1035,6 +1086,7 @@ bool CScraper::IsExtendedNumberic(CString text) {
 }
 
 bool CScraper::IsIdenticalScrape() {
+  if (!UpdateCapture()) return true;
   __HDC_HEADER
 
 	// Get bitmap of whole window
@@ -1052,9 +1104,6 @@ bool CScraper::IsIdenticalScrape() {
 	// !! How costly is the comparison?
 	if (BitmapsAreEqual(_entire_window_last, _entire_window_cur) 
       && !p_table_state->TableTitle()->TitleChangedSinceLastHeartbeat()) 	{
-		DeleteDC(hdcCompatible);
-		DeleteDC(hdcScreen);
-		ReleaseDC(p_autoconnector->attached_hwnd(), hdc);
 		write_log(Preferences()->debug_scraper(), "[CScraper] IsIdenticalScrape() true\n");
     __HDC_FOOTER_ATTENTION_HAS_TO_BE_CALLED_ON_EVERY_FUNCTION_EXIT_OTHERWISE_MEMORY_LEAK
 		return true;
@@ -1062,7 +1111,7 @@ bool CScraper::IsIdenticalScrape() {
 	// Copy into "last" bitmap
 	old_bitmap = (HBITMAP) SelectObject(hdcCompatible, _entire_window_last);
 	BitBlt(hdcCompatible, 0, 0, cr.right-cr.left+1, cr.bottom-cr.top+1, hdc, cr.left, cr.top, SRCCOPY);
-	SelectObject(hdc, old_bitmap);
+	SelectObject(hdcCompatible, old_bitmap);
 
 	__HDC_FOOTER_ATTENTION_HAS_TO_BE_CALLED_ON_EVERY_FUNCTION_EXIT_OTHERWISE_MEMORY_LEAK
 	write_log(Preferences()->debug_scraper(), "[CScraper] IsIdenticalScrape() false\n");
