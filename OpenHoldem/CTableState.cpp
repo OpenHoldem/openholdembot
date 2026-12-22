@@ -36,7 +36,7 @@ void CTableState::Reset() {
     _common_cards[i].ClearValue();
   }
   for (int i=0; i<kNumberOfPlayerEntries; ++i) {
-    Player(i)->Reset();
+    Player(i)->Reset(false);
   }
   for (int i=0; i<kMaxNumberOfPots; ++i) {
     _pot[i].Reset();

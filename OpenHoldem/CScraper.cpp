@@ -252,13 +252,16 @@ void CScraper::ScrapeBetsAndBalances() {
 void CScraper::ScrapeSeated(int chair) {
 	CString seated;
 	CString result;
+  // The dealer has already been scraped, possibly at an empty seat.
+  // An empty seat resets the player data, but it must keep the button.
+  bool is_dealer = p_table_state->Player(chair)->dealer();
   // Me must NOT set_seated(false) here,
   // as that would reset all player data.
   // http://www.maxinmontreal.com/forums/viewtopic.php?f=156&t=20567
 	seated.Format("p%dseated", chair);
 	if (EvaluateRegion(seated, &result)) {
 		if (result != "")	{
-			p_table_state->Player(chair)->set_seated(p_string_match->IsStringSeated(result));
+			p_table_state->Player(chair)->set_seated(p_string_match->IsStringSeated(result), is_dealer);
 		}
 	}
 	if (p_table_state->Player(chair)->seated()) {
@@ -269,12 +272,12 @@ void CScraper::ScrapeSeated(int chair) {
 	seated.Format("u%dseated", chair);
 	if (EvaluateRegion(seated, &result)) {
 		if (result != "")	{
-			p_table_state->Player(chair)->set_seated(p_string_match->IsStringSeated(result));
+			p_table_state->Player(chair)->set_seated(p_string_match->IsStringSeated(result), is_dealer);
       return;
 		}
 	}
   // Failed. Not seated
-  p_table_state->Player(chair)->set_seated(false);
+  p_table_state->Player(chair)->set_seated(false, is_dealer);
 }
 
 void CScraper::ScrapeDealer() {

@@ -273,7 +273,7 @@ bool CHandresetDetector::IsHandresetByChangingBlindLevel() {
 }
 
 bool CHandresetDetector::IsHandresetByOHReplayFrameNumber() {
-  bool ishandreset = (-_ohreplay_framenumber < _last_ohreplay_framenumber);
+  bool ishandreset = (_ohreplay_framenumber < _last_ohreplay_framenumber);
   write_log(Preferences()->debug_handreset_detector(), "[CHandresetDetector] Handreset by decreasing framenumber of OHReplay: %s\n",
 		Bool2CString(ishandreset));
   return ishandreset;

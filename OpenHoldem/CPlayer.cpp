@@ -28,7 +28,7 @@ CPlayer::CPlayer() {
 CPlayer::~CPlayer() {
 }
 
-void CPlayer::Reset() {
+void CPlayer::Reset(bool keep_dealer) {
   set_name("");
   _balance.Reset();
   _bet.Reset();
@@ -39,7 +39,10 @@ void CPlayer::Reset() {
   // will call Reset() again; endless recursion
   _seated = false;
   set_active(false);
-  set_dealer(false);
+  // The dealer button can be at an empty seat
+  if (!keep_dealer) {
+    set_dealer(false);
+  }
   set_colourcode(kUndefinedZero);
 }
 
@@ -168,13 +171,16 @@ bool CPlayer::PostingAnte() {
   return true;
 }
 
-void CPlayer::set_seated(bool is_seated) { 
+void CPlayer::set_seated(bool is_seated, bool is_dealer) { 
   if ((is_seated == false)) {
     // Change from seated to non-seated
     // We should clear all player data in this case
     // as the lazy-scraper stops on empty seats
     // http://www.maxinmontreal.com/forums/viewtopic.php?f=156&t=20567
-    Reset();
+    // But the dealer button can be at an empty seat, and it was scraped
+    // before the seats: without it we would get wrong blinds and positions.
+    // https://www.maxinmontreal.com/forums/viewtopic.php?t=24182&start=90
+    Reset(is_dealer);
   }
   _seated = is_seated; 
 }

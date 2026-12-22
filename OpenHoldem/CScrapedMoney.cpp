@@ -32,6 +32,10 @@ bool CScrapedMoney::SetValue(CString scraped_value) {
 	if (scraped_value == "") {
 		return false;
 	}
+	// Percentages (e.g. win chances shown in place of the balance) are no money
+	if (scraped_value.Find('%') >= 0) {
+		return false;
+	}
 	ReplaceKnownNonASCIICharacters(&scraped_value);
 	WarnAboutNonASCIICharacters(&scraped_value);
 	RemoveLeftWhiteSpace(&scraped_value);
