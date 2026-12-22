@@ -32,7 +32,9 @@ public:
 	CString			character;
 	int				group;
 	bool			delete_sort_enabled;
-	CArray <STablemapFont, STablemapFont>		*new_t$_recs[4];
+	// Character that touches the right border of the region: no empty column possible
+	CString			hexmash_at_border;
+	CArray <STablemapFont, STablemapFont>		*new_t$_recs[k_max_number_of_font_groups_in_tablemap];
 
 protected:
 	virtual void DoDataExchange(CDataExchange* pDX);    // DDX/DDV support
@@ -41,6 +43,7 @@ protected:
 	afx_msg void OnEnKillfocusCharacter();
 	afx_msg void OnBnClickedDelete();
 	afx_msg void OnBnClickedSort();
+	afx_msg void OnBnClickedEmptyColumn();
 
 	CEdit		m_Character;
 	CComboBox	m_Type;
@@ -50,6 +53,7 @@ protected:
 	CFont		separation_font;
 	CButton m_Delete;
 	CButton m_Sort;
+	CButton m_EmptyColumn;
 
 	DECLARE_MESSAGE_MAP()
 };

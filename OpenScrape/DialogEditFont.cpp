@@ -43,6 +43,7 @@ void CDlgEditFont::DoDataExchange(CDataExchange* pDX)
 	DDX_Control(pDX, IDC_PIXELSEP, m_PixelSep);
 	DDX_Control(pDX, IDC_DELETE, m_Delete);
 	DDX_Control(pDX, IDC_SORT, m_Sort);
+	DDX_Control(pDX, IDC_EMPTY_COLUMN, m_EmptyColumn);
 }
 
 
@@ -52,6 +53,7 @@ BEGIN_MESSAGE_MAP(CDlgEditFont, CDialog)
 	ON_EN_KILLFOCUS(IDC_CHARACTER, &CDlgEditFont::OnEnKillfocusCharacter)
 	ON_BN_CLICKED(IDC_DELETE, &CDlgEditFont::OnBnClickedDelete)
 	ON_BN_CLICKED(IDC_SORT, &CDlgEditFont::OnBnClickedSort)
+	ON_BN_CLICKED(IDC_EMPTY_COLUMN, &CDlgEditFont::OnBnClickedEmptyColumn)
 END_MESSAGE_MAP()
 
 
@@ -84,10 +86,11 @@ BOOL CDlgEditFont::OnInitDialog()
 	m_Delete.EnableWindow(delete_sort_enabled);
 	m_Sort.EnableWindow(delete_sort_enabled);
 
-	m_Type.AddString("Type 0");
-	m_Type.AddString("Type 1");
-	m_Type.AddString("Type 2");
-	m_Type.AddString("Type 3");
+	for (int i = 0; i < k_max_number_of_font_groups_in_tablemap; i++)
+	{
+		text.Format("Type %d", i);
+		m_Type.AddString(text.GetString());
+	}
 	text.Format("Type %d", group);
 	m_Type.SelectString(-1, text.GetString());
 	m_Type.SetWindowPos(NULL, 0, 0, 75, 300, SWP_NOMOVE | SWP_NOZORDER);
@@ -150,7 +153,8 @@ void CDlgEditFont::OnLbnSelchangeCharlist()
 				if (character[x][j])
 					separation.Append("X");
 				else
-					separation.Append(" ");
+					// Dots make an empty column visible
+					separation.Append(fontrec.x[x] == 0 ? "." : " ");
 			}
 			separation.Append("\r\n");
 		}
@@ -161,6 +165,10 @@ void CDlgEditFont::OnLbnSelchangeCharlist()
 		m_Type.SelectString(-1, type);
 		charstr.Format("%c", fontrec.ch);
 		m_Character.SetWindowText(charstr.GetString());
+		bool empty_column = (fontrec.x_count > 0) && (fontrec.x[fontrec.x_count-1] == 0);
+		m_EmptyColumn.SetCheck(empty_column ? BST_CHECKED : BST_UNCHECKED);
+		m_EmptyColumn.EnableWindow(empty_column
+			|| ((fontrec.x_count < MAX_SINGLE_CHAR_WIDTH) && (fontrec.hexmash != hexmash_at_border)));
 	}
 
 	else
@@ -168,6 +176,8 @@ void CDlgEditFont::OnLbnSelchangeCharlist()
 		m_PixelSep.SetWindowText("");
 		m_Type.SetCurSel(-1);
 		m_Character.SetWindowText("");
+		m_EmptyColumn.SetCheck(BST_UNCHECKED);
+		m_EmptyColumn.EnableWindow(false);
 	}
 }
 
@@ -269,4 +279,29 @@ void CDlgEditFont::OnBnClickedSort()
 	m_CharList.SetCurSel(0);
 	OnLbnSelchangeCharlist();
 	m_CharList.SetFocus();
+}
+
+// Adds or removes an empty column (0) at the end of the selected character.
+// "3 2" is a dot, but the same few pixels are also part of other digits.
+// "3 2 0" is a dot only if there are no pixels in the next column.
+// Mainly for dots and commas, big characters don't need it.
+void CDlgEditFont::OnBnClickedEmptyColumn()
+{
+	int		sel = m_CharList.GetCurSel();
+
+	if (sel == LB_ERR)
+		return;
+
+	STablemapFont &fontrec = new_t$_recs[group]->ElementAt(sel);
+	if (m_EmptyColumn.GetCheck() == BST_CHECKED)
+	{
+		fontrec.x[fontrec.x_count++] = 0;
+		fontrec.hexmash.Append("0");
+	}
+	else
+	{
+		fontrec.x_count--;
+		fontrec.hexmash.Delete(fontrec.hexmash.GetLength()-1);
+	}
+	OnLbnSelchangeCharlist();
 }
