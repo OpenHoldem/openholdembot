@@ -41,6 +41,10 @@ void CSymbolEngineUserchair::InitOnStartup()
 void CSymbolEngineUserchair::UpdateOnConnection()
 {
 	_userchair = kUndefined;
+	if (Preferences()->observer_mode()) {
+		write_log(k_always_log_basic_information,
+			"[CSymbolEngineUserchair] Observer mode: userchair always unknown\n");
+	}
 }
 
 void CSymbolEngineUserchair::UpdateOnHandreset()
@@ -54,6 +58,11 @@ void CSymbolEngineUserchair::UpdateOnMyTurn()
 {}
 
 void CSymbolEngineUserchair::UpdateOnHeartbeat() {
+	// Observer: visible cards (e.g. at showdown) are never ours
+	if (Preferences()->observer_mode()) {
+		_userchair = kUndefined;
+		return;
+	}
 	if (!userchair_confirmed() || (p_casino_interface->IsMyTurn())) {
 		CalculateUserChair();
 	}

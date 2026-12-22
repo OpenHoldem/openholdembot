@@ -815,6 +815,8 @@ FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
     CONTROL         "Enable handhistory generator",IDC_HANDHISTORY_GENERATOR_ENABLE,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,4,8,116,8
+    CONTROL         "Observer mode (never my own chair)",IDC_OBSERVER_MODE,
+                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,4,22,180,8
 END
 
 IDD_SAPREFS20 DIALOGEX 0, 0, 550, 450

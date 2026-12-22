@@ -39,6 +39,7 @@ void CDlgSAPrefs19::DoDataExchange(CDataExchange* pDX)
 {
 	CDialog::DoDataExchange(pDX);
 	DDX_Control(pDX, IDC_HANDHISTORY_GENERATOR_ENABLE, _handhistory_generator_enable_Button);
+	DDX_Control(pDX, IDC_OBSERVER_MODE, _observer_mode_Button);
 }
 
 
@@ -52,6 +53,7 @@ BOOL CDlgSAPrefs19::OnInitDialog()
 	CSAPrefsSubDlg::OnInitDialog();
 
 	_handhistory_generator_enable_Button.SetCheck(Preferences()->handhistory_generator_enable());
+	_observer_mode_Button.SetCheck(Preferences()->observer_mode());
 
 	return TRUE;  // return TRUE unless you set the focus to a control
 	// EXCEPTION: OCX Property Pages should return FALSE
@@ -60,6 +62,7 @@ BOOL CDlgSAPrefs19::OnInitDialog()
 void CDlgSAPrefs19::OnOK()
 {
 	Preferences()->SetValue(k_prefs_handhistory_generator_enable, _handhistory_generator_enable_Button.GetCheck() == BST_CHECKED ? true : false);
+	Preferences()->SetValue(k_prefs_observer_mode, _observer_mode_Button.GetCheck() == BST_CHECKED ? true : false);
 
 	CSAPrefsSubDlg::OnOK();
 }

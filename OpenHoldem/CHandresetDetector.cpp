@@ -222,6 +222,14 @@ bool CHandresetDetector::IsHandresetByCommunityCards() {
 }
 
 bool CHandresetDetector::IsHandresetByPotsize() {
+  if (Preferences()->handhistory_generator_enable()) {
+    // The uncalled bet goes back to the winner and the pot decreases
+    // before the hand is over. Together with another method this causes
+    // a handreset too early: no problem in game, but a big problem
+    // for the hand history generator.
+    write_log(Preferences()->debug_handreset_detector(), "[CHandresetDetector] Handreset by potsize: skipped, hand history generator enabled\n");
+    return false;
+  }
   // Decreasing potsize and potsize is preflop-like and it is preflop
   bool ishandreset = (_potsize < _last_potsize)
     && (_potsize >= 1 * BIG_BLIND)
@@ -241,6 +249,15 @@ bool CHandresetDetector::IsHandresetByIncreasingNumberOfOpponentsPlaying() {
 }
 
 bool CHandresetDetector::IsHandresetByIncreasingBalance() {
+  if (Preferences()->handhistory_generator_enable()) {
+    // The winner gets the pot before the hand is over (or a player
+    // adds chips). Together with another method this causes a handreset
+    // too early: no problem in game, but a big problem for the
+    // hand history generator.
+    // Maybe to be removed completely in the future, after stress tests.
+    write_log(Preferences()->debug_handreset_detector(), "[CHandresetDetector] Handreset by increasing balance: skipped, hand history generator enabled\n");
+    return false;
+  }
   bool ishandreset = false;
   for (int i=0; i<kMaxNumberOfPlayers; ++i) {
     if ((_balance[i] > _last_balance[i])

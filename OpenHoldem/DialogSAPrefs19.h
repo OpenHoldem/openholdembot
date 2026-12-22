@@ -42,6 +42,7 @@ protected:
 
 public:
 	CButton _handhistory_generator_enable_Button;
+	CButton _observer_mode_Button;
 };
 
 #endif

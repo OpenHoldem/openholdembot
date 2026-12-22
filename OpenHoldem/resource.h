@@ -441,6 +441,7 @@
 #define IDC_RADIO_GUI_FIRST_VISIBLE     1424
 #define IDC_RADIO_GUI_ALL_MINIMIZED     1425
 #define IDC_RADIO_GUI_LESS              1426
+#define IDC_OBSERVER_MODE               1427
 #define IDC_ICM_1                       1121
 #define IDC_ICM_2                       1122
 #define IDC_ICM_3                       1123
@@ -556,7 +557,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        189
 #define _APS_NEXT_COMMAND_VALUE         33000
-#define _APS_NEXT_CONTROL_VALUE         1427
+#define _APS_NEXT_CONTROL_VALUE         1428
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif
