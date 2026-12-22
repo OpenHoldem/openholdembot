@@ -614,7 +614,8 @@ void CScraper::ScrapeName(int chair) {
 	s.Format("p%dname", chair);
 	EvaluateRegion(s, &result);
 	write_log(Preferences()->debug_scraper(), "[CScraper] p%dname, result %s\n", chair, result.GetString());
-	if (result != "") {
+	// Some casinos show the remaining time in place of the name
+	if ((result != "") && (strncmp(result, "Time:", 5) != 0) && (strncmp(result, "TimeBank", 8) != 0)) {
 		p_table_state->Player(chair)->set_name(result);
     return;
 	}
@@ -634,7 +635,8 @@ CString CScraper::ScrapeUPBalance(int chair, char scrape_u_else_p) {
 				||	text.MakeLower().Find("away")!=-1 ) {
 			p_table_state->Player(chair)->set_active(false);
 			write_log(Preferences()->debug_scraper(), "[CScraper] %s, result OUT/INACTIVE/AWAY\n", name);
-      return Number2CString(kUndefinedZero);
+      // Balance not shown: keep the last one read (SetValue("") changes nothing)
+      return "";
 		}	else {
       return text;
 		}

@@ -131,6 +131,13 @@ void CSymbolEngineActiveDealtPlaying::CalculateDealtBits() {
 	for (int i=0; i<p_tablemap->nchairs(); i++) {
 		int chair_to_consider = (DEALER_CHAIR + i + 1) % p_tablemap->nchairs();
 		bool this_player_got_dealt = false;
+    // There is no benefit in inspecting an empty chair
+    if (!p_table_state->Player(chair_to_consider)->seated()) {
+      write_log(Preferences()->debug_symbolengine(),
+        "[CSymbolEngineActiveDealtPlaying] CalculateDealtBits() chair %i is empty, therefore not dealt\n",
+        chair_to_consider);
+      continue;
+    }
     // Players with cards are always "dealt",
     // independent of the rest of following complicated logic,
     // which might fail, especially in case of GIGO.

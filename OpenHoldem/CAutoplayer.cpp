@@ -423,7 +423,10 @@ bool CAutoplayer::DoAllin(void) {
   //	1) click max (or allin), then optionally raise, depending on allinconfirmationmethod
   //	2) use the slider if it exists in the TM
 	//	3) swag the balance 
-	if (p_tablemap->allinconfirmationmethod() != 0)	{
+	// No raise button to confirm (e.g. facing a bet larger than the stack
+	// some casinos show only fold and allin): the allin button is the action itself.
+	if ((p_tablemap->allinconfirmationmethod() != 0)
+	  && p_casino_interface->LogicalAutoplayerButton(k_autoplayer_function_raise)->IsClickable()) {
 		// Clicking max (or allin) and then raise
     success = p_casino_interface->ClickButtonSequence(k_autoplayer_function_allin,
       k_autoplayer_function_raise, Preferences()->swag_delay_3());

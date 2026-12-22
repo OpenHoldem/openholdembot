@@ -20,6 +20,7 @@
 #include "CScraper.h"
 #include "CSymbolEngineActiveDealtPlaying.h"
 #include "CSymbolEngineChecksBetsFolds.h"
+#include "CSymbolEngineDealerchair.h"
 #include "CSymbolEngineHistory.h"
 #include "CSymbolEnginePokerAction.h"
 #include "CSymbolEnginePositions.h"
@@ -71,16 +72,16 @@ void CSymbolEngineChairs::UpdateOnConnection() {
 
 void CSymbolEngineChairs::UpdateOnHandreset() {
   _missing_smallblind = false;
-  _missing_smallblind_calculated = false;
 }
 
 void CSymbolEngineChairs::UpdateOnNewRound() {
 }
 
 void CSymbolEngineChairs::UpdateOnMyTurn() {
-  if (!_missing_smallblind_calculated) {
-    CalculateMissingSmallBlind();
-  }
+  // Remember a missing small blind, even if nobody asks for it before we act.
+  // MissingSmallBlind() calculates only preflop before our first action,
+  // later it returns the stored result.
+  MissingSmallBlind();
 }
 
 void CSymbolEngineChairs::UpdateOnHeartbeat() {
@@ -188,15 +189,12 @@ int CSymbolEngineChairs::BigStackChair() {
 }
 
 int CSymbolEngineChairs::SmallBlindChair() {
-  if (p_engine_container->symbol_engine_active_dealt_playing()->nplayersdealt() < 2) {
+  if (p_engine_container->symbol_engine_active_dealt_playing()->nplayersdealt() < 2 || MissingSmallBlind()) {
     return kUndefined;
   }
-  // Headsup
-  if (p_engine_container->symbol_engine_active_dealt_playing()->nplayersdealt() == 2) {
+  // Headsup with the dealer in the hand: the dealer is the small blind
+  if (HeadsupWithDealerDealt()) {
     return ChairByDealposition(2);
-  }
-  if (MissingSmallBlind()) {
-    return kUndefined;
   }
   return ChairByDealposition(1);
 }
@@ -205,8 +203,8 @@ int CSymbolEngineChairs::BigBlindChair() {
   if (p_engine_container->symbol_engine_active_dealt_playing()->nplayersdealt() < 2) {
     return kUndefined;
   }
-  // Headsup
-  if (p_engine_container->symbol_engine_active_dealt_playing()->nplayersdealt() == 2) {
+  // Headsup with the dealer in the hand: the other player is the big blind
+  if (HeadsupWithDealerDealt()) {
     return ChairByDealposition(1);
   }
   if (MissingSmallBlind()) {
@@ -215,9 +213,28 @@ int CSymbolEngineChairs::BigBlindChair() {
   return ChairByDealposition(2);
 }
 
+bool CSymbolEngineChairs::HeadsupWithDealerDealt() {
+  // Headsup with the dealer in the hand: the dealer is the small blind.
+  // Uses the dealt-bits, that stay valid for the whole hand.
+  // (A bet would be gone postflop, when the chips are in the pot.)
+  // A dealer who sits out (dead button) is not dealt.
+  // A dealer who is dealt but posted nothing gets caught
+  // by MissingSmallBlind(), that gets checked first in SmallBlindChair().
+  if (p_engine_container->symbol_engine_active_dealt_playing()->nplayersdealt() != 2) return false;
+  int dealer = p_engine_container->symbol_engine_dealerchair()->dealerchair();
+  if (dealer < 0) return false;
+  return IsBitSet(p_engine_container->symbol_engine_active_dealt_playing()->playersdealtbits(), dealer);
+}
+
 bool CSymbolEngineChairs::MissingSmallBlind() {
   if (p_engine_container->symbol_engine_active_dealt_playing()->nplayersseated() < 2) {
     return false;
+  }
+  if (_missing_smallblind) {
+    // Once found missing, it stays missing for the whole hand.
+    // E.g. headsup: the dealer got dealt, posted nothing
+    // and acts (limp / raise) before we do.
+    return true;
   }
   if (p_betround_calculator->betround() > kBetroundPreflop) {
     // Gets initialized at our first action preflop
@@ -233,9 +250,18 @@ bool CSymbolEngineChairs::MissingSmallBlind() {
 int CSymbolEngineChairs::CalculateMissingSmallBlind() {
   // True, if SB is missing, false otherwise
   // Should be called at our first action preflop only.
-  assert(!_missing_smallblind_calculated);
   if (p_engine_container->symbol_engine_active_dealt_playing()->nopponentsdealt() <= 0) {
     return false;
+  }
+  // Headsup: the dealer posts the small blind.
+  // If the dealer has a bet, the small blind is present.
+  // Otherwise the big blind of the non-dealer (dealposition 1)
+  // would look like "SB missing" below.
+  if (p_engine_container->symbol_engine_active_dealt_playing()->nplayersdealt() == 2) {
+    int dealer = p_engine_container->symbol_engine_dealerchair()->dealerchair();
+    if ((dealer >= 0) && (dealer <= kLastChair) && (p_table_state->Player(dealer)->_bet.GetValue() > 0.00)) {
+      return false;
+    }
   }
   int dealposition1_chair = ChairByDealposition(1);
   assert(dealposition1_chair >= 0);
@@ -250,6 +276,7 @@ int CSymbolEngineChairs::CalculateMissingSmallBlind() {
   int dealposition = p_engine_container->symbol_engine_positions()->dealposition();
   double bblind = p_engine_container->symbol_engine_tablelimits()->bblind();
   if ((dealposition != 2) && (currentbet_of_dealposition1_chair == bblind)) {
+    _missing_smallblind = true;
     return true;
   }
   // Problematic is only the case when I am in "big blind" (Second player to be dealt)
@@ -267,6 +294,7 @@ int CSymbolEngineChairs::CalculateMissingSmallBlind() {
   if ((dealposition == 2) && !PlayersBehindDealPosition2ChairDidAct()) {
     // First orbit not yet finished
     // person with 1 bb must be the big-blind, small blind is missing
+    _missing_smallblind = true;
     return true;
   }
   if (currentbet_of_dealposition1_chair <= 0) {

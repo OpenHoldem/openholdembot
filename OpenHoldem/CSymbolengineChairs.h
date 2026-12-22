@@ -45,6 +45,7 @@ class CSymbolEngineChairs: public CVirtualSymbolEngine {
   bool MissingSmallBlind();
   int CalculateMissingSmallBlind();
   bool PlayersBehindDealPosition2ChairDidAct();
+  bool HeadsupWithDealerDealt();
  private:
   int ChairByDealposition(int dealposition);
   int ChairByLogicalPosition(int offset_from_dealer);
@@ -52,7 +53,6 @@ class CSymbolEngineChairs: public CVirtualSymbolEngine {
  private:
   int _nchairs;
   bool _missing_smallblind;
-  bool _missing_smallblind_calculated;
 };
 
 #endif INC_CSYMBOLENGINECHAIRS_H
