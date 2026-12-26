@@ -214,7 +214,9 @@ CString CFormulaFileSplitter::ExtractFunctionName(const CString function_header)
   }
   // Leading ## found
   if (function_name_lower_case.Right(2) != "##") {
-    CParseErrors::Error("Malformed function-header. Trailing ## expected.\n");
+    // Show the bad header too, because the line-number is not known here.
+    CParseErrors::Error("Malformed function-header. Trailing ## expected.\n"
+      + function_header + "\n");
     return kErroneousFunctionName;
   }
   // New header verified

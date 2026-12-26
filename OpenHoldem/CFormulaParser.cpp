@@ -166,10 +166,13 @@ void CFormulaParser::LoadFunctionLibrary(CString library_path) {
 }
  
 void CFormulaParser::LoadArchive(CArchive& formula_file) {
-  // !!!!!!!! Reset tokenizer in order to create good error-messages
-  // for parse-errors outside of a function
-  CFunction dummy_function = CFunction("none", "", formula_file.GetFile()->GetFilePath(), kUndefinedZero);
-  _tokenizer.SetInputFunction(&dummy_function);
+  // Reset tokenizer in order to create good error-messages
+  // for parse-errors outside of a function,
+  // e.g. a function-header without the trailing ##.
+  // The dummy must live in the memory-pool like all other functions.
+  // It can't be a local variable, because the tokenizer keeps the pointer.
+  _tokenizer.SetInputFunction(new CFunction("none", "",
+    formula_file.GetFile()->GetFilePath(), kUndefinedZero));
   _formula_file_splitter.SplitFile(formula_file);
 }
 
