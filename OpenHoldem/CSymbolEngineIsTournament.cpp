@@ -97,16 +97,17 @@ const char* k_tournament_identifiers[k_number_of_tournament_identifiers] = {
 	"sup turbo",
 	"super turbo",
 	"superturbo",
-    "super-turbo",
-    "TBL#",
-    "TBL #",
+	"super-turbo",
+  // Lower-cases needed (see above), "TBL#" would never be found
+	"tbl#",
+	"tbl #",
 	"ticket ",
 	"tour ",
   "tourney",
   "tournament",
   "triple-up",
   "triple up",
-  "10K chips",
+  "10k chips",
 };
 
 const int kNumberOfDONIdentifiers = 9;
@@ -150,7 +151,7 @@ const char* kMTTIdentifiers[kNumberOfMTTIdentifiers] = {
   "satellite",
   " semifinal",
   " series",
-  "10K chips",
+  "10k chips",
 };
 
 CSymbolEngineIsTournament::CSymbolEngineIsTournament() {

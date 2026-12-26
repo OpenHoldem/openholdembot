@@ -301,7 +301,10 @@ void ReplaceKnownNonASCIICharacters(CString *s) {
     case 0xFFFFFFB0:
       // French n° with accent
       // http://www.maxinmontreal.com/forums/viewtopic.php?f=217&t=20167&start=150#p160117
-      s->SetAt(i, '0');
+      // It has to be the letter "o", not the digit "0": a digit would become
+      // part of the next number and the blinds would get lost, e.g.
+      // "Level 3<degree-sign> 100/200" -> "Level 30100/200"
+      s->SetAt(i, 'o');
       break;
     case 0xFFFFFFBD:
       // 1/2 character, replaced with space (Alt 0189)
