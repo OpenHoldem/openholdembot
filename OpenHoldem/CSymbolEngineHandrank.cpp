@@ -15,6 +15,7 @@
 #include "CSymbolEngineHandrank.h"
 
 #include <assert.h>
+#include "CCasinoInterface.h"
 #include "CEngineContainer.h"
 #include "COpenHoldemStatusbar.h"
 #include "CScraper.h"
@@ -100,7 +101,26 @@ void CSymbolEngineHandrank::CalculateHandrank() {
   GetCardstring(cardstr,
     p_table_state->User()->hole_cards(0)->GetValue(),
     p_table_state->User()->hole_cards(1)->GetValue());
-int nopponents = p_engine_container->symbol_engine_prwin()->nopponents_for_prwin();
+  // Before our turn: all opponents who got cards.
+  // At that time the number for prwin is not yet available:
+  // it is 0 or still the number of the last hand.
+  int nopponents = p_engine_container->symbol_engine_active_dealt_playing()->nopponentsdealt();
+  if (p_casino_interface->IsMyTurn()) {
+    // On our turn: f$prwin_number_of_opponents, as described in the manual.
+    // The prwin-engine gets updated before this one,
+    // so the number is up to date here.
+    nopponents = p_engine_container->symbol_engine_prwin()->nopponents_for_prwin();
+  }
+  if (nopponents < 1) {
+    // No opponent with cards seen yet and there is no table for 0 opponents.
+    // UpdateOnHeartbeat() tries it again.
+    return;
+  }
+  // The tables contain data for 1..9 opponents only,
+  // but f$prwin_number_of_opponents can be higher.
+  // Without this limit the hand would not be found and handrank
+  // would stay 0 (better than AA) or keep an outdated value.
+  nopponents = min(nopponents, kMaxNumberOfPlayers - 1);
   for (int i = 0; i<kNumberOfStartingHands; i++)
   {
     if (strcmp(cardstr, handrank_table_169[nopponents - 1][i]) == 0)

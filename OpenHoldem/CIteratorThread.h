@@ -67,7 +67,11 @@ class CIteratorThread /*!!!!!: public CSpaceOptimizedGlobalObject */{
   static HANDLE			_m_stop_thread; //!!!!!
  private:
   static int _iterations_calculated;
-  static int _iterations_required;
+  // volatile, because the heartbeat-thread sets it to 0 to stop a running calculation
+  static volatile int _iterations_required;
+  // Locked by the iterator-thread during one complete calculation
+  // and by the heartbeat-thread during a restart.
+  static CCritSec _calculation_critsec;
   static int _total_weight[kMaxNumberOfPlayers];
   static int _nopponents;;
  private:

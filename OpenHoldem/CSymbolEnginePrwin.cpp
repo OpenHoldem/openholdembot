@@ -69,12 +69,13 @@ void CSymbolEnginePrwin::UpdateOnNewRound() {
 }
 
 void CSymbolEnginePrwin::UpdateOnMyTurn() {
+  // Has to be first: the new calculation needs the number of opponents.
+	CalculateNOpponents();
   if (StartOfPrWinComputationsNeeded()) {
     assert(p_iterator_thread != NULL);
     p_iterator_thread->RestartPrWinComputations();
     _known_change_in_gamestate_since_last_prwin_calculation = false;
   }
-	CalculateNOpponents();
 	CalculateNhands();
 }
 

@@ -42,7 +42,8 @@ HANDLE CIteratorThread::_m_stop_thread; //!!
 
 // Static variables
 int CIteratorThread::_iterations_calculated;
-int CIteratorThread::_iterations_required;
+volatile int CIteratorThread::_iterations_required;
+CCritSec CIteratorThread::_calculation_critsec;
 int CIteratorThread::_nopponents;
 //int CIteratorThread::_generated_numbers[1326];
 double CIteratorThread::_prwin;
@@ -136,8 +137,14 @@ void CIteratorThread::RestartPrWinComputations() {
     return;
   }
 	write_log(Preferences()->debug_prwin(), "[PrWinThread] Restarting prwin computations.\n");
-  assert(p_iterator_thread != NULL);
-  assert(IteratorThreadWorking() == false);
+  // The iterator-thread might still be calculating for the last situation,
+  // e.g. if a new community card arrives while it is our turn.
+  // Without the lock both threads change the same counters at the same time,
+  // one reset can get lost and the result can even become larger than 1.
+  // So we stop the old calculation (0 iterations required),
+  // then wait until it is finished (one iteration at most) and restart after that.
+  _iterations_required = 0;
+  CSLock lock(_calculation_critsec);
   InitIteratorLoop();
   ResetIteratorVars();
 	ResetGlobalVariables();
@@ -186,6 +193,9 @@ UINT CIteratorThread::IteratorThreadFunction(LPVOID pParam) {
 			AfxEndThread(0);
 		}
     Sleep(250);
+    // Locked during the complete calculation, so that a restart has to wait.
+    // Gets released automatically at the end of the loop and by every "continue".
+    CSLock lock(_calculation_critsec);
     if (IteratorThreadComplete()) {
       // No longer anything to do
       continue;
