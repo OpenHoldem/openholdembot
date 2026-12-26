@@ -14,24 +14,27 @@
 #include "stdafx.h"
 #include "COpenHoldemHopperCommunication.h"
 
-#include <atlstr.h>
 #include "CAutoConnector.h"
 #include "CEngineContainer.h"
 #include "CFlagsToolbar.h"
 #include "CFormulaParser.h"
 #include "CFunctionCollection.h"
+#include "CHeartbeatThread.h"
 #include "COpenHoldemTitle.h"
 
 #include "CTableMaploader.h"
 #include "MainFrm.h"
 #include "OpenHoldem.h"
 
+
 COpenHoldemHopperCommunication *p_openholdem_hopper_communication = NULL;
+
 
 //IMPLEMENT_DYNAMIC(COpenHoldemHopperCommunication, CWnd)
 
 BEGIN_MESSAGE_MAP(COpenHoldemHopperCommunication, CWnd)  
 END_MESSAGE_MAP()
+
 
 LRESULT COpenHoldemHopperCommunication::OnSetWindowText(WPARAM, LPARAM title)
 {
@@ -50,11 +53,13 @@ LRESULT COpenHoldemHopperCommunication::OnSetWindowText(WPARAM, LPARAM title)
 	return true;
 }
 
+
 LRESULT COpenHoldemHopperCommunication::OnConnectMessage(WPARAM, LPARAM hwnd)
 {
 	write_log(Preferences()->debug_hopper_messages(), "[COpenHoldemHopperCommunication] Received 0x8002: OnConnectMessage\n");
 	return p_autoconnector->Connect((HWND)hwnd);
 }
+
 
 LRESULT COpenHoldemHopperCommunication::OnDisconnectMessage(WPARAM, LPARAM)
 {
@@ -63,11 +68,13 @@ LRESULT COpenHoldemHopperCommunication::OnDisconnectMessage(WPARAM, LPARAM)
 	return true;
 }
 
+
 LRESULT COpenHoldemHopperCommunication::OnConnectedHwndMessage(WPARAM, LPARAM)
 {
 	write_log(Preferences()->debug_hopper_messages(), "[COpenHoldemHopperCommunication] Received 0x8004: OnConnectedHwndMessage\n");
 	return (LRESULT) p_autoconnector->attached_hwnd();
 }
+
 
 LRESULT COpenHoldemHopperCommunication::OnSetFlagMessage(WPARAM, LPARAM flag_to_set)
 {
@@ -80,6 +87,7 @@ LRESULT COpenHoldemHopperCommunication::OnSetFlagMessage(WPARAM, LPARAM flag_to_
 	p_flags_toolbar->SetFlag(_flag_to_set, true);
 	return true;
 }
+
 
 LRESULT COpenHoldemHopperCommunication::OnResetFlagMessage(WPARAM, LPARAM flag_to_reset)
 {
@@ -124,33 +132,27 @@ LRESULT COpenHoldemHopperCommunication::OnIsReadyMessage(WPARAM, LPARAM)
 	}
 }
 
-LRESULT COpenHoldemHopperCommunication::OnGetSymbolMessage(WPARAM, LPARAM lparam)
+LRESULT COpenHoldemHopperCommunication::OnGetSymbolMessage(WPARAM, LPARAM copydata)
 {
-    write_log(Preferences()->debug_hopper_messages(), "[COpenHoldemHopperCommunication] OnGetSymbolMessage: received 0x8008: \n");
-    // Get the copy-data-structure
-    COPYDATASTRUCT* pcds = (COPYDATASTRUCT*)lparam;
-    int magic_number = pcds->dwData;
-    write_log(Preferences()->debug_hopper_messages(), "[COpenHoldemHopperCommunication] OnGetSymbolMessage: magic number: %i\n", magic_number);
-    int data_size = pcds->cbData;
-    write_log(Preferences()->debug_hopper_messages(), "[COpenHoldemHopperCommunication] OnGetSymbolMessage: data_size: %i\n", data_size);
-    LPCTSTR lpszString = (LPCTSTR)pcds->lpData;
-    write_log(Preferences()->debug_hopper_messages(), "[COpenHoldemHopperCommunication] OnGetSymbolMessage: data pointer: %8X\n", (int)lpszString);
-    write_log(Preferences()->debug_hopper_messages(), "[COpenHoldemHopperCommunication] OnGetSymbolMessage: symbol: %s\n", lpszString);
-	double dresult = kUndefined;
-	p_engine_container->EvaluateSymbol(lpszString, &dresult);
-    write_log(Preferences()->debug_hopper_messages(), "[COpenHoldemHopperCommunication] OnGetSymbolMessage: evaluated\n");
-    write_log(Preferences()->debug_hopper_messages(), "[COpenHoldemHopperCommunication] OnGetSymbolMessage: value (double): %.3f\n", dresult);
-    // Our return-type is LRESULT, 4 bytes, too much for a double,
-    // therefore we use a float
-    float fresult = (float)dresult;
-    write_log(Preferences()->debug_hopper_messages(), "[COpenHoldemHopperCommunication] OnGetSymbolMessage: value (float):  %.3f\n", fresult);
-    write_log(Preferences()->debug_hopper_messages(), "[COpenHoldemHopperCommunication]  sizeof float: %i\n", sizeof(float));
-    write_log(Preferences()->debug_hopper_messages(), "[COpenHoldemHopperCommunication]  sizeof LRESULT: %i\n", sizeof(LRESULT));
-    //return LRESULT(3.14);//!!!!fresult;
-    return static_cast<LRESULT>(fresult);
-    return (LRESULT)float(3.14);
-    //return reinterpret_cast<LRESULT>(fresult);  //(float(3.14));
-    //return *reinterpret_cast<LRESULT const *>(&fresult);
-    //return reinterpret_cast<LRESULT >(fresult);
+	COPYDATASTRUCT *data = (COPYDATASTRUCT *)copydata;
+	const char *symbol = (const char *)data->lpData;
+	// Every program can send a WM_COPYDATA. We only answer our own kind:
+	// magic number and the name of a symbol with terminating zero.
+	if ((data->dwData != kGetSymbolMagicNumber)
+		|| (data->cbData < 2) || (symbol[data->cbData - 1] != '\0'))
+	{
+		return false;
+	}
+	// Wait for the scrape/symbol cycle to finish, so that the value belongs to a complete frame.
+	// Don't keep the lock while evaluating: an unknown symbol opens a message-box
+	// and the heartbeat would stand still until somebody closes it.
+	EnterCriticalSection(&p_heartbeat_thread->cs_update_in_progress);
+	LeaveCriticalSection(&p_heartbeat_thread->cs_update_in_progress);
+	double result = kUndefined;
+	p_engine_container->EvaluateSymbol(symbol, &result);
+	write_log(Preferences()->debug_hopper_messages(), "[COpenHoldemHopperCommunication] Received WM_COPYDATA: OnGetSymbolMessage %s = %.3f\n", symbol, result);
+	// LRESULT has only 4 bytes, too small for a double, therefore a float.
+	// We return its bits. A normal cast would lose the decimals (1.5 -> 1).
+	float value = (float)result;
+	return *(int *)&value;
 }
-

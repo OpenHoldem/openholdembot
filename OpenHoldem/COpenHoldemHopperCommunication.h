@@ -24,8 +24,14 @@ const int WMA_DODISCONNECT	= WM_APP + 3;
 const int WMA_CONNECTEDHWND	= WM_APP + 4;
 const int WMA_SETFLAG       = WM_APP + 5;
 const int WMA_RESETFLAG     = WM_APP + 6;
-const int WMA_ISREADY       = WM_APP + 7; 
-// WMA_GETSYMBOL = WM_COPYDATA and 424242 magic-number and WM_COPYDATA-structure
+const int WMA_ISREADY       = WM_APP + 7;
+// GetSymbol needs a string, therefore it is no WMA_...-message, but a WM_COPYDATA.
+// How a hopper asks for the value of a symbol:
+//   char symbol[] = "balance";
+//   COPYDATASTRUCT data = { kGetSymbolMagicNumber, sizeof(symbol), symbol };
+//   int bits = SendMessage(openholdem, WM_COPYDATA, 0, (LPARAM)&data);
+//   float value = *(float *)&bits;
+const int kGetSymbolMagicNumber = 424242;
 
 class COpenHoldemHopperCommunication: public CWnd
 {
@@ -33,14 +39,14 @@ public:
 	COpenHoldemHopperCommunication();
 	~COpenHoldemHopperCommunication();
 public:
-    LRESULT OnSetWindowText(WPARAM, LPARAM title);	
-    LRESULT OnConnectMessage(WPARAM, LPARAM hwnd);
-    LRESULT OnDisconnectMessage(WPARAM, LPARAM);
-    LRESULT OnConnectedHwndMessage(WPARAM, LPARAM);
-    LRESULT OnSetFlagMessage(WPARAM, LPARAM flag_to_set);
-    LRESULT OnResetFlagMessage(WPARAM, LPARAM flag_to_reset);
-    LRESULT OnIsReadyMessage(WPARAM, LPARAM);
-    LRESULT OnGetSymbolMessage(WPARAM, LPARAM lparam);
+	LRESULT OnSetWindowText(WPARAM, LPARAM title);
+	LRESULT OnConnectMessage(WPARAM, LPARAM hwnd);
+	LRESULT OnDisconnectMessage(WPARAM, LPARAM);
+	LRESULT OnConnectedHwndMessage(WPARAM, LPARAM);
+	LRESULT OnSetFlagMessage(WPARAM, LPARAM flag_to_set);
+	LRESULT OnResetFlagMessage(WPARAM, LPARAM flag_to_reset);
+	LRESULT OnIsReadyMessage(WPARAM, LPARAM);
+	LRESULT OnGetSymbolMessage(WPARAM, LPARAM copydata);
 protected:
 	DECLARE_MESSAGE_MAP()
 };
