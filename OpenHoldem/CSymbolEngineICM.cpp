@@ -38,6 +38,7 @@
 #include "CSymbolEngineUserchair.h"
 #include "CSymbolEnginePokerAction.h"
 #include "CTableState.h"
+#include "FloatingPoint_Comparisions.h"
 
 
 #include "..\DLLs\WindowFunctions_DLL\window_functions.h"
@@ -278,7 +279,9 @@ bool CSymbolEngineICM::EvaluateSymbol(const CString name, double *result, bool l
     sum_of_prizes += prizes[i];
   }
   // Sanity check: sum of prizes should be ~1.00
-  if ((sum_of_prizes <= 0) || (sum_of_prizes > 1)) {
+  // Not simply "> 1": 0.55 + 0.34 + 0.11 is 1.0000000000000002 as floating-point number
+  //if ((sum_of_prizes <= 0) || (sum_of_prizes > 1)) {
+  if ((sum_of_prizes <= 0) || IsGreater(sum_of_prizes, 1)) {
     CString error_message;
     error_message.Format("Incorrect f$icm_prizeX-functions.\n"
       "The sum of all values should be in the range (0..1].\n"
@@ -305,6 +308,27 @@ bool CSymbolEngineICM::EvaluateSymbol(const CString name, double *result, bool l
 		}
 	}
 
+	// If an opponent bets more than we have, we can't win the difference:
+	// it goes back to this opponent.
+	// http://www.maxinmontreal.com/forums/viewtopic.php?t=20972
+	// Formerly only icm_callwin and icm_calltie did this, on this condition:
+	//if (stacks[sym_userchair] < sym_call)
+	// It was never true since version 7.1.1, because "call" is the effective
+	// amount and so never more than our stack.
+	double myTotalBet = sym_currentbet[sym_userchair] + stacks[sym_userchair];
+
+	for (int i = 0; i < kMaxNumberOfPlayers; i++)
+	{
+		if (IsBitSet(sym_opponentsplayingbits, i) && (myTotalBet < sym_currentbet[i]))
+		{
+			double extra = sym_currentbet[i] - myTotalBet;
+
+			stacks[i] += extra;
+			sym_currentbet[i] -= extra;
+			sym_pot -= extra;
+		}
+	}
+
 	if (strncmp(name,"icm_fold",8)==0)
 	{
 		double to_split = p_engine_container->symbol_engine_chip_amounts()->potcommon();
@@ -328,24 +352,6 @@ bool CSymbolEngineICM::EvaluateSymbol(const CString name, double *result, bool l
 
 	else if (strncmp(name,"icm_callwin",11)==0)
 	{
-		double call = sym_call;
-
-		if (stacks[sym_userchair] < call)
-		{
-			double myTotalBet = sym_currentbet[sym_userchair] + stacks[sym_userchair];
-
-			for (int i = 0; i < kMaxNumberOfPlayers; i++)
-			{
-				if (IsBitSet(sym_opponentsplayingbits, i) && 
-					myTotalBet < sym_currentbet[i])
-				{
-					double extra = sym_currentbet[i] - myTotalBet;
-
-					stacks[i] += extra;
-					sym_pot -= extra;
-				}
-			}
-		}
 		stacks[sym_userchair] += sym_pot;
 	}
 
@@ -367,27 +373,22 @@ bool CSymbolEngineICM::EvaluateSymbol(const CString name, double *result, bool l
 
 	else if (strncmp(name,"icm_calltie",11)==0)
 	{
-		double win = 0.;
+		// Tie: all players in the hand get their own bets back
+		// and an equal part of the rest.
+		// Our call does not matter: it goes into the pot and comes back.
+		// The former code added it to the pot, but did not take it from our stack.
+		double rest = sym_pot - sym_currentbet[sym_userchair];
 
-		if (stacks[sym_userchair] < sym_call)
+		for (int i = 0; i < kMaxNumberOfPlayers; i++)
 		{
-			double myTotalBet = sym_currentbet[sym_userchair] + stacks[sym_userchair];
-
-			for (int i = 0; i < kMaxNumberOfPlayers; i++)
+			if (IsBitSet(sym_opponentsplayingbits, i))
 			{
-				if (IsBitSet(sym_opponentsplayingbits, i) 
-					&& myTotalBet < sym_currentbet[i])
-				{
-					double extra = sym_currentbet[i] - myTotalBet;
-
-					stacks[i] += extra;
-					sym_pot -= extra;
-				}
+				stacks[i] += sym_currentbet[i];
+				rest -= sym_currentbet[i];
 			}
 		}
-		sym_pot += min(sym_call, stacks[sym_userchair]);
-		win = sym_pot / (sym_nopponentsplaying +1);
-		stacks[sym_userchair] += win;
+		double win = rest / (sym_nopponentsplaying +1);
+		stacks[sym_userchair] += sym_currentbet[sym_userchair] + win;
 		for (int i = 0; i < kMaxNumberOfPlayers; i++)
 		{
 			if (IsBitSet(sym_opponentsplayingbits, i))
@@ -424,7 +425,6 @@ bool CSymbolEngineICM::EvaluateSymbol(const CString name, double *result, bool l
 				if (jsmallest > -1)
 				{
 					double oppCurrentBet = sym_currentbet[jsmallest];
-					double myTotalBet = sym_currentbet[sym_userchair] + stacks[sym_userchair];
 					double extra = ((oppCurrentBet + stacks[jsmallest]) > myTotalBet) ? myTotalBet - oppCurrentBet : stacks[jsmallest];
 					stacks[jsmallest] -= extra;
 					callers[jsmallest] = true;
@@ -444,7 +444,6 @@ bool CSymbolEngineICM::EvaluateSymbol(const CString name, double *result, bool l
 			if (oppChair >= 0)
 			{
 				double oppCurrentBet = sym_currentbet[oppChair];
-				double myTotalBet = sym_currentbet[sym_userchair] + stacks[sym_userchair];
 				double extra = ((oppCurrentBet + stacks[oppChair]) > myTotalBet) ? myTotalBet - oppCurrentBet : stacks[oppChair];
 
 				stacks[oppChair] -= extra;
@@ -472,7 +471,11 @@ bool CSymbolEngineICM::EvaluateSymbol(const CString name, double *result, bool l
 				for (int i = 0; i < ncallers; i++)
 				{
 					int jbiggest = -1;
-					double biggeststack = 0.;
+					// Start below 0: an opponent who is all-in since a former street
+					// has neither chips nor a bet. Starting with 0 did not find
+					// such a player, and later stacks[-1] was used.
+					//double biggeststack = 0.;
+					double biggeststack = -1.;
 
 					for (int j = 0; j < kMaxNumberOfPlayers; j++)
 					{
@@ -528,7 +531,6 @@ bool CSymbolEngineICM::EvaluateSymbol(const CString name, double *result, bool l
 			if (oppChair >= 0)
 			{
 				double oppTotalBet = sym_currentbet[oppChair] + stacks[oppChair];
-				double myTotalBet = sym_currentbet[sym_userchair] + stacks[sym_userchair];
 				double extra = (oppTotalBet > myTotalBet) ? stacks[sym_userchair] : oppTotalBet - sym_currentbet[sym_userchair];
 
 				stacks[oppChair] += (sym_pot + extra);
@@ -547,8 +549,14 @@ bool CSymbolEngineICM::EvaluateSymbol(const CString name, double *result, bool l
 		}
 		if (oppChair >= 0)
 		{
-			stacks[oppChair] += sym_pot / 2;
-			stacks[sym_userchair] += sym_pot / 2;
+			// Tie: both get their own bets back and half of the rest.
+			// Half of the whole pot is only correct if both bets are equal.
+			//stacks[oppChair] += sym_pot / 2;
+			//stacks[sym_userchair] += sym_pot / 2;
+			double rest = sym_pot - sym_currentbet[oppChair] - sym_currentbet[sym_userchair];
+
+			stacks[oppChair] += sym_currentbet[oppChair] + rest / 2;
+			stacks[sym_userchair] += sym_currentbet[sym_userchair] + rest / 2;
 		}
 	}
 
