@@ -764,48 +764,53 @@ void CManualModeDlg::draw_control_indicators(void)
 
 	//
 	// Pre-Fold button
+	// Only visible if there is something to fold to
+	// and if it is not our turn, i.e. the fold button is not lit
 	//
-	pTempPen = (CPen*)pDC->SelectObject(&black_pen);
-	pTempBrush = (CBrush*)pDC->SelectObject(&white_brush);
-	pDC->SetTextColor(COLOR_BLACK);
-	pDC->SetBkMode(OPAQUE);
-	pDC->Rectangle(cr.left+2, cr.bottom-24, cr.left+12, cr.bottom-14);
-
-	// Place X if needed
-	if (buttonstate[7])
+	if (PrefoldPossible() && !buttonstate[0])
 	{
-		t = "X";
-		rect.left = cr.left + 2;
+		pTempPen = (CPen*)pDC->SelectObject(&black_pen);
+		pTempBrush = (CBrush*)pDC->SelectObject(&white_brush);
+		pDC->SetTextColor(COLOR_BLACK);
+		pDC->SetBkMode(OPAQUE);
+		pDC->Rectangle(cr.left+2, cr.bottom-24, cr.left+12, cr.bottom-14);
+
+		// Place X if needed
+		if (buttonstate[7])
+		{
+			t = "X";
+			rect.left = cr.left + 2;
+			rect.top = cr.bottom - 24;
+			rect.right = cr.left + 12;
+			rect.bottom = cr.bottom - 14;
+			pDC->SetBkMode(TRANSPARENT);
+			oldfont = pDC->SelectObject(&cFont);
+			pDC->DrawText(t.GetString(), t.GetLength(), &rect, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+			pDC->SelectObject(oldfont);
+		}
+
+		// Calc rectangle size for label text
+		t = "Fold to any bet (prefold)";
+		textrect.left = 0;
+		textrect.top = 0;
+		textrect.right = 0;
+		textrect.bottom = 0;
+
+		oldfont = pDC->SelectObject(&cFont_sm);
+
+		pDC->DrawText(t.GetString(), t.GetLength(), &textrect, DT_CALCRECT);
+
+		// Draw the label text
+		rect.left = 14 + textrect.left;
 		rect.top = cr.bottom - 24;
-		rect.right = cr.left + 12;
-		rect.bottom = cr.bottom - 14;
+		rect.right = 14 + textrect.right;
+		rect.bottom = cr.bottom - 24 + textrect.bottom;
+
 		pDC->SetBkMode(TRANSPARENT);
-		oldfont = pDC->SelectObject(&cFont);
 		pDC->DrawText(t.GetString(), t.GetLength(), &rect, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+
 		pDC->SelectObject(oldfont);
 	}
-
-	// Calc rectangle size for label text
-	t = "Fold to any bet (prefold)";
-	textrect.left = 0;
-	textrect.top = 0;
-	textrect.right = 0;
-	textrect.bottom = 0;
-
-	oldfont = pDC->SelectObject(&cFont_sm);
-
-	pDC->DrawText(t.GetString(), t.GetLength(), &textrect, DT_CALCRECT);
-
-	// Draw the label text
-	rect.left = 14 + textrect.left;
-	rect.top = cr.bottom - 24;
-	rect.right = 14 + textrect.right;
-	rect.bottom = cr.bottom - 24 + textrect.bottom;
-
-	pDC->SetBkMode(TRANSPARENT);
-	pDC->DrawText(t.GetString(), t.GetLength(), &rect, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
-
-	pDC->SelectObject(oldfont);
 
 
 	//
@@ -1963,27 +1968,13 @@ void CManualModeDlg::OnASpades()	{ set_card(StdDeck_MAKE_CARD(Rank_ACE, Suit_SPA
 
 void CManualModeDlg::OnCardBacks() 
 {
-  for (int j = 0; j < NumberOfCardsPerPlayer(); ++j) {
-    if (GetPlayerCard(click_chair, j != CARD_NOCARD
-      && GetPlayerCard(click_chair, j) != CARD_BACK))
-    {
-      CardMask_UNSET(used_cards, GetPlayerCard(click_chair, j));
-      SetPlayerCard(click_chair, j, CARD_BACK);
-    }
-  }
+  ReplaceAllPlayerCards(click_chair, CARD_BACK);
   InvalidateRect(NULL, true);
 }
 
 void CManualModeDlg::OnNoCards() 
 {
-  for (int j = 0; j < NumberOfCardsPerPlayer(); ++j) {
-    if (GetPlayerCard(click_chair, j != CARD_NOCARD
-      && GetPlayerCard(click_chair, j) != CARD_BACK))
-    {
-      CardMask_UNSET(used_cards, GetPlayerCard(click_chair, j));
-      SetPlayerCard(click_chair, j, CARD_NOCARD);
-    }
-  }
+  ReplaceAllPlayerCards(click_chair, CARD_NOCARD);
 	InvalidateRect(NULL, true);
 }
 
@@ -2294,19 +2285,29 @@ int CManualModeDlg::GetPlayerCard(int chair, int index) {
   return card[total_index];
 }
 
+void CManualModeDlg::ReplaceAllPlayerCards(int chair, int new_value) {
+  // Used for fold, "no cards" and "cardbacks".
+  // All three had their own loop with a misplaced bracket:
+  //   if (GetPlayerCard(click_chair, j != CARD_NOCARD
+  //     && GetPlayerCard(click_chair, j) != CARD_BACK))
+  // This took the value of the first or second card as condition.
+  // The deuce of hearts has the value 0, so nothing happened
+  // with 2h as second card, i.e. the player could not fold.
+  for (int j = 0; j < NumberOfCardsPerPlayer(); ++j) {
+    int old_value = GetPlayerCard(chair, j);
+    if (old_value != CARD_NOCARD && old_value != CARD_BACK) {
+      CardMask_UNSET(used_cards, old_value);
+    }
+    SetPlayerCard(chair, j, new_value);
+  }
+}
+
 void CManualModeDlg::do_fold(void)
 {
   if (click_chair < 0) {
     return;
   }
-  for (int j = 0; j < NumberOfCardsPerPlayer(); ++j) {
-    if (GetPlayerCard(click_chair, j != CARD_NOCARD
-      && GetPlayerCard(click_chair, j) != CARD_BACK))
-    {
-      CardMask_UNSET(used_cards, GetPlayerCard(click_chair, j));
-      SetPlayerCard(click_chair, j, CARD_NOCARD);
-    }
-  }
+  ReplaceAllPlayerCards(click_chair, CARD_NOCARD);
 }
 
 void CManualModeDlg::do_call(void) 
@@ -2516,6 +2517,18 @@ bool CManualModeDlg::MyTurnPossible()
 		|| (PreflopUnraised() && UserMaybeBigBlind()));
 }
 
+bool CManualModeDlg::PrefoldPossible()
+{
+	// "Fold to any bet" makes only sense, if
+	//   * we have cards and money behind
+	//   * somebody else has a higher bet
+	if (Userchair() == kNotFound || MyBalance() <= 0)
+	{
+		return false;
+	}
+	return (MyCurrentBet() < get_current_bet());
+}
+
 double CManualModeDlg::MyBalance()
 {
 	int userchair = Userchair();
@@ -2593,8 +2606,24 @@ void CManualModeDlg::SetAllPossibleButtons()
 void CManualModeDlg::HandleButtonClick(int click_loc)
 {
 	int button_ID = click_loc - FB;
-	if ((click_loc==SO) || (click_loc==LT)
-		|| (click_loc==PFB) || (click_loc==APB))
+	if (click_loc == PFB)
+	{
+		// Prefold used to be a simple toggle-button like the ones below.
+		// Nobody folded, the hand continued, but OpenHoldem
+		// remembered "fold" as its last action.
+		// http://www.maxinmontreal.com/forums/viewtopic.php?t=23264
+		// Now the user really folds, like in a real casino.
+		// Even if the action buttons are already visible:
+		// they might have appeared a split second before the click.
+		if (PrefoldPossible())
+		{
+			DisableAllActionButtons();
+			click_chair = Userchair();
+			do_fold();
+		}
+		return;
+	}
+	if ((click_loc==SO) || (click_loc==LT) || (click_loc==APB))
 	{
 		// Simple button like sitout and auto-post
 		// Just toggle its state

@@ -215,6 +215,7 @@ private:
   bool IsPreflop();
 	bool UserMaybeBigBlind();
 	bool MyTurnPossible();
+	bool PrefoldPossible();
 	double MyBalance();
 	double MyTotalBalance();
 	double MyCurrentBet();
@@ -228,6 +229,7 @@ private:
   int NumberOfCardsPerPlayer();
   void SetPlayerCard(int chair, int index, int card_value);
   int GetPlayerCard(int chair, int index);
+  void ReplaceAllPlayerCards(int chair, int new_value);
 private:
   int PlayerCardLeft(int chair, int index);
   int PlayerCardTop(int chair);
