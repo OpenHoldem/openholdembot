@@ -504,6 +504,10 @@ void COpenScrapeView::blink_rect(void)
 COpenScrapeView *COpenScrapeView::GetView()
 {
 	CFrameWnd * pFrame = (CFrameWnd *)(AfxGetApp()->m_pMainWnd);
+	// There is no main window yet while a tablemap from the command-line gets loaded.
+	// If a message-box shows an error in that tablemap, then the blink-timer already runs.
+	if (!pFrame)
+		return NULL;
 
 	CView * pView = pFrame->GetActiveView();
 

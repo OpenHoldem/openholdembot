@@ -225,6 +225,12 @@ BOOL CDlgTableMap::OnInitDialog()
 
 	CDialog::OnInitDialog();
 
+	// Region grouping
+	// Has to be known before the tree gets created, because a tablemap
+	// may already be loaded (double-click on a tablemap).
+	reg.read_reg();
+	region_grouping = reg.region_grouping;
+
 	create_tree();
 
 	// Setup text entry fields and spinners
@@ -353,14 +359,10 @@ BOOL CDlgTableMap::OnInitDialog()
 	m_NudgeLeft.SetWindowText(text.GetString());
 
 	// Restore window location and size
-	reg.read_reg();
 	max_x = GetSystemMetrics(SM_CXSCREEN) - GetSystemMetrics(SM_CXICON);
 	max_y = GetSystemMetrics(SM_CYSCREEN) - GetSystemMetrics(SM_CYICON);
 	::SetWindowPos(m_hWnd, HWND_TOP, min(reg.tablemap_x, max_x), min(reg.tablemap_y, max_y),
 		reg.tablemap_dx, reg.tablemap_dy, SWP_NOCOPYBITS);
-
-	// Region grouping
-	region_grouping = reg.region_grouping;
 
 	//  Display missing cards and fonts
 	UpdateStatus();

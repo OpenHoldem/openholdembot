@@ -16,6 +16,7 @@
 
 #include "stdafx.h"
 #include <psapi.h>
+#include <afxdisp.h>  // AfxOleInit()
 
 #include "OpenScrape.h"
 #include "MainFrm.h"
@@ -102,6 +103,15 @@ BOOL COpenScrapeApp::InitInstance()
 	InitCommonControlsEx(&InitCtrls);
 
 	CWinApp::InitInstance();
+
+	// Initialize OLE, as OpenHoldem does since 2014.
+	// MFC adds every opened file to the recent files of Windows and needs OLE for that.
+	// Without it OpenScrape crashed at startup if it got a tablemap
+	// on the command-line, i.e. after a double-click on a tablemap.
+	// http://stackoverflow.com/questions/6633515/mfc-app-assert-fail-at-crecentfilelistadd-on-command-line-fileopen
+	// https://maxinmontreal.com/forums/viewtopic.php?t=21904
+	if (!AfxOleInit())
+		return FALSE;
 
 	// Standard initialization
 	// If you are not using these features and wish to reduce the size

@@ -342,7 +342,12 @@ CString CReplayFrame::GetLinksToPrevAndNextFile() {
 void CReplayFrame::CreateBitMapFile() {
 	CString path;
   CreateReplaySessionDirectoryIfNecessary();
-  const char *szFile = ReplayBitmapFilename(p_sessioncounter->session_id(), _next_replay_frame);
+  // const char *szFile = ReplayBitmapFilename(p_sessioncounter->session_id(), _next_replay_frame);
+  // This pointed into a temporary CString, so the memory was already free again in the next line.
+  // Then another thread could put its own text there before the file got created,
+  // e.g. the SQL-query of the PokerTracker-thread, and that text became the filename.
+  // https://maxinmontreal.com/forums/viewtopic.php?t=22948
+  path = ReplayBitmapFilename(p_sessioncounter->session_id(), _next_replay_frame);
   HBITMAP hBMP = p_scraper->entire_window_cur();
   // Saves the hBitmap as a bitmap.
   HDC					hdcScreen = CreateDC("DISPLAY", NULL, NULL, NULL);
@@ -386,7 +391,7 @@ void CReplayFrame::CreateBitMapFile() {
     goto to_return;
   }
   // Create the .BMP file.
-  hf = CreateFile(szFile, GENERIC_READ | GENERIC_WRITE, (DWORD)0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, (HANDLE)NULL);
+  hf = CreateFile(path, GENERIC_READ | GENERIC_WRITE, (DWORD)0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, (HANDLE)NULL);
   if (hf == INVALID_HANDLE_VALUE) {
     goto to_return;
   }
