@@ -75,6 +75,7 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_WM_CREATE()
 
 	// Menu updates
+	ON_WM_INITMENUPOPUP()
 	ON_UPDATE_COMMAND_UI(ID_FILE_NEW, &CMainFrame::OnUpdateMenuFileNew)
 	ON_UPDATE_COMMAND_UI(ID_FILE_OPEN, &CMainFrame::OnUpdateMenuFileOpen)
   ON_UPDATE_COMMAND_UI(ID_EDIT_FORMULA, &CMainFrame::OnUpdateMenuFileEdit)
@@ -541,6 +542,17 @@ void CMainFrame::OnUpdateMenuFileNew(CCmdUI* pCmdUI) {
 
 void CMainFrame::OnUpdateMenuFileOpen(CCmdUI* pCmdUI) {
 	pCmdUI->Enable(!p_autoplayer->autoplayer_engaged());
+}
+
+void CMainFrame::OnInitMenuPopup(CMenu* pMenu, UINT nIndex, BOOL bSysMenu) {
+	// MFC builds the list of recent files here, every time when the menu gets opened.
+	// Therefore we can disable the files only afterwards, ON_UPDATE_COMMAND_UI would remove the list.
+	CFrameWnd::OnInitMenuPopup(pMenu, nIndex, bSysMenu);
+	if (p_autoplayer->autoplayer_engaged()) {
+		for (int i = ID_FILE_MRU_FILE1; i <= ID_FILE_MRU_FILE16; ++i) {
+			pMenu->EnableMenuItem(i, MF_BYCOMMAND | MF_GRAYED);
+		}
+	}
 }
 
 void CMainFrame::OnUpdateMenuFileEdit(CCmdUI* pCmdUI) {

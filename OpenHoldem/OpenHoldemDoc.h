@@ -27,6 +27,7 @@ public:
 	static COpenHoldemDoc* GetDocument();
     BOOL SaveModified();
 	virtual BOOL OnNewDocument();
+	virtual BOOL OnOpenDocument(LPCTSTR lpszPathName);
 	virtual void Serialize(CArchive& ar);
 	virtual ~COpenHoldemDoc();
 };

@@ -77,6 +77,16 @@ BOOL COpenHoldemDoc::OnNewDocument() {
 }
 
 
+BOOL COpenHoldemDoc::OnOpenDocument(LPCTSTR lpszPathName) {
+	// Has to be checked here and not in Serialize(), because only here we can tell MFC that the file
+	// did not get loaded. Otherwise MFC takes over the new name and "Save" overwrites the wrong file.
+	if (p_autoplayer->autoplayer_engaged()) {
+		MessageBox_Interactive("Can't load formula while autoplayer engaged.", "ERROR", 0);
+		return FALSE;
+	}
+	return CDocument::OnOpenDocument(lpszPathName);
+}
+
 // COpenHoldemDoc serialization
 void COpenHoldemDoc::Serialize(CArchive& ar) 
 {
