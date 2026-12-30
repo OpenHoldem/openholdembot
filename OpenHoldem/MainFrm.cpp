@@ -73,6 +73,7 @@ IMPLEMENT_DYNCREATE(CMainFrame, CFrameWnd)
 
 BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_WM_CREATE()
+	ON_WM_CLOSE()
 
 	// Menu updates
 	ON_WM_INITMENUPOPUP()
@@ -403,6 +404,17 @@ void CMainFrame::OnEditPreferences() {
 	if (dlg.DoModal()==IDOK) {
 		//m_csStupidCString = dlg1.m_csText;
 	}
+}
+
+void CMainFrame::OnClose() {
+	// While we wait for the heartbeat thread we still answer messages.
+	// A second request to close would delete everything twice and crash.
+	static bool closing = false;
+	if (closing) return;
+	closing = true;
+	CFrameWnd::OnClose();
+	// Still alive if the user answered "Cancel"
+	closing = false;
 }
 
 BOOL CMainFrame::DestroyWindow() {

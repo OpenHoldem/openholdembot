@@ -57,6 +57,7 @@ public:
 	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
 	virtual ~CMainFrame();
 	virtual BOOL DestroyWindow();
+	afx_msg void OnClose();
 	CString	_exec_filename;
 public:
 	// public accessors

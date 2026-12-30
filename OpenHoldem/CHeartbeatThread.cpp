@@ -64,7 +64,18 @@ CHeartbeatThread::~CHeartbeatThread() {
 	::SetEvent(_m_stop_thread);
 
 	// Wait until thread finished
-	::WaitForSingleObject(_m_wait_thread, k_max_time_to_wait_for_thread_to_shutdown);
+	// We are in the GUI thread here. If the heartbeat is just reading the table
+	// it still wants to update the title of our main window, and for that
+	// it needs an answer of this thread. With a simple wait both waited
+	// for each other and OpenHoldem stayed in memory for 60 more seconds.
+	// So we keep answering these messages while we are waiting.
+	//::WaitForSingleObject(_m_wait_thread, k_max_time_to_wait_for_thread_to_shutdown);
+	DWORD start = GetTickCount();
+	while (GetTickCount() - start < k_max_time_to_wait_for_thread_to_shutdown
+			&& ::MsgWaitForMultipleObjects(1, &_m_wait_thread, FALSE, 1000, QS_SENDMESSAGE) != WAIT_OBJECT_0) {
+		MSG msg;
+		::PeekMessage(&msg, NULL, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+	}
 
 	// Close handles
 	::CloseHandle(_m_stop_thread);
