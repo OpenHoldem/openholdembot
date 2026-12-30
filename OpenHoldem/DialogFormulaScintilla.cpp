@@ -1845,6 +1845,16 @@ void CDlgFormulaScintilla::HandleEnables(bool AllItems)
 	edit_menu->EnableMenuItem(EDIT_PASTE,		MenuEnableDisable[bTreeValidLeafSelected && m_current_edit.GetLength()!=0 && m_pActiveScinCtrl && m_pActiveScinCtrl->CanPaste()]);
 	edit_menu->EnableMenuItem(EDIT_DELETE_TEXT,	MenuEnableDisable[bTreeValidLeafSelected && m_current_edit.GetLength()!=0 && m_pActiveScinCtrl && m_pActiveScinCtrl->GetSelectionStart()-m_pActiveScinCtrl->GetSelectionEnd()!=0]);
 	edit_menu->EnableMenuItem(EDIT_SELECTALL,	MenuEnableDisable[bTreeValidLeafSelected && m_current_edit.GetLength()!=0 && m_pActiveScinCtrl]);
+	// No "Auto" while the autoplayer is on: it clears the cached results
+	// of all functions every second, also in the middle of an action.
+	// Then the log shows a wrong "best action" and we can even fold by mistake.
+	// http://www.maxinmontreal.com/forums/viewtopic.php?t=21686
+	// This has to be done before the return below, to be always up to date.
+	if (p_autoplayer->autoplayer_engaged()) {
+		StopAutoButton();
+	}
+	m_ButtonAuto.EnableWindow(bDebugActive && !p_autoplayer->autoplayer_engaged());
+
 	if (!AllItems)
 		return;
 
@@ -1852,7 +1862,7 @@ void CDlgFormulaScintilla::HandleEnables(bool AllItems)
 
 	// Enable the Buttons
 	m_ButtonCalc.EnableWindow(bTreeValidLeafSelected && !bNotesActive);
-	m_ButtonAuto.EnableWindow(bDebugActive);
+	//m_ButtonAuto.EnableWindow(bDebugActive);
 
 	// File Menu
 	CMenu *file_menu = this->GetMenu()->GetSubMenu(0);
