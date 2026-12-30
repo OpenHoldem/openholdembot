@@ -28,6 +28,7 @@ CTablePositioner *p_table_positioner = NULL;
 
 CTablePositioner::CTablePositioner() {
   SystemParametersInfo(SPI_GETWORKAREA, NULL, &_desktop_rectangle, NULL);
+  _table_with_known_position = NULL;
 }
 
 CTablePositioner::~CTablePositioner() {
@@ -65,6 +66,11 @@ void CTablePositioner::PositionMyWindow() {
 		// Preferences()->table_positioner_options() == k_position_tables_never
 		write_log(Preferences()->debug_table_positioner(), "[CTablePositioner] PositionMyWindow() Not doing anything because of Preferences()->\n");
 	}
+  // Remember the final position of the table,
+  // AlwaysKeepPositionIfEnabled() needs it for the comparison.
+  // http://www.maxinmontreal.com/forums/viewtopic.php?t=22112
+  GetWindowRect(p_autoconnector->attached_hwnd(), &_table_position);
+  _table_with_known_position = p_autoconnector->attached_hwnd();
 }
 
 // To be called once per heartbeat
@@ -72,6 +78,10 @@ void CTablePositioner::AlwaysKeepPositionIfEnabled() {
   if (!Preferences()->table_positioner_always_keep_position()
     || (p_autoconnector->attached_hwnd() == NULL)) {
     write_log(Preferences()->debug_table_positioner(), "[CTablePositioner] AlwaysKeepPositionIfEnabled() disabled or not connected\n");
+    return;
+  }
+  if (p_autoconnector->attached_hwnd() != _table_with_known_position) {
+    // Connected by the hopper (other thread) and PositionMyWindow() not yet done.
     return;
   }
   RECT current_position;

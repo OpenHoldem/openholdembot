@@ -33,6 +33,7 @@ class CTablePositioner : public CSpaceOptimizedGlobalObject {
 	int _table_size_y;
 	RECT _desktop_rectangle;
   RECT _table_position;
+  HWND _table_with_known_position;
 };
 
 extern CTablePositioner *p_table_positioner;

@@ -82,13 +82,20 @@ void MinimizeWindow(HWND window) {
 }
 
 void MoveWindow(HWND window, int x, int y) {
-  RECT desktop_rectangle;
-  SystemParametersInfo(SPI_GETWORKAREA, NULL, &desktop_rectangle, NULL);
+  // Compare with the edges of the complete desktop,
+  // as the table might be on a second monitor.
+  // http://www.maxinmontreal.com/forums/viewtopic.php?t=22112
+  //RECT desktop_rectangle;
+  //SystemParametersInfo(SPI_GETWORKAREA, NULL, &desktop_rectangle, NULL);
+  int desktop_left = GetSystemMetrics(SM_XVIRTUALSCREEN);
+  int desktop_top = GetSystemMetrics(SM_YVIRTUALSCREEN);
+  int desktop_right = desktop_left + GetSystemMetrics(SM_CXVIRTUALSCREEN);
+  int desktop_bottom = desktop_top + GetSystemMetrics(SM_CYVIRTUALSCREEN);
   // Consistancy checks
-  if (x < 0
-    || x >= desktop_rectangle.right
-    || y < 0
-    || y >= desktop_rectangle.bottom) {
+  if (x < desktop_left
+    || x >= desktop_right
+    || y < desktop_top
+    || y >= desktop_bottom) {
     // Values out of sane range, do nothing
     return;
   }
@@ -324,11 +331,22 @@ void ResizeToTotalSize(HWND window, int new_width, int new_height) {
   assert(window != NULL);
   RECT old_position;
   GetWindowRect(window, &old_position);
-  if (old_position.left < 0) {
-    old_position.left = 0;
+  // Negative coordinates are normal if there is a second monitor
+  // on the left side or above the primary one.
+  // So we have to compare with the edge of the complete desktop and not with 0,
+  // otherwise we move the table to the primary monitor.
+  // http://www.maxinmontreal.com/forums/viewtopic.php?t=22112
+  int desktop_left = GetSystemMetrics(SM_XVIRTUALSCREEN);
+  int desktop_top = GetSystemMetrics(SM_YVIRTUALSCREEN);
+  //if (old_position.left < 0) {
+  //  old_position.left = 0;
+  if (old_position.left < desktop_left) {
+    old_position.left = desktop_left;
   }
-  if (old_position.top < 0) {
-    old_position.top = 0;
+  //if (old_position.top < 0) {
+  //  old_position.top = 0;
+  if (old_position.top < desktop_top) {
+    old_position.top = desktop_top;
   }
   MoveWindow(window,
     old_position.left, old_position.top,
