@@ -134,6 +134,11 @@ CIteratorThread::~CIteratorThread() {
 void CIteratorThread::RestartPrWinComputations() {
   if (p_engine_container->symbol_engine_isomaha()->isomaha()) {
     write_log(Preferences()->debug_prwin(), "[PrWinThread] Not restarting prwin computations, PrWin is Hold'em only\n");
+    // Nothing gets calculated at Omaha, so the values of the last
+    // Hold'em hand must not stay. First we stop a running calculation.
+    _iterations_required = 0;
+    CSLock lock(_calculation_critsec);
+    ResetIteratorVars();
     return;
   }
 	write_log(Preferences()->debug_prwin(), "[PrWinThread] Restarting prwin computations.\n");
