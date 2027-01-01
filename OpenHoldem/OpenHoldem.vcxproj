@@ -269,6 +269,7 @@
     <ClCompile Include="CTableState.cpp" />
     <ClCompile Include="CTableTitle.cpp" />
     <ClCompile Include="CTitleEvaluator.cpp" />
+    <ClCompile Include="CUnconnectedReplayFrame.cpp" />
     <ClCompile Include="CValidator.cpp" />
     <ClCompile Include="CWhiteInfoBox.cpp" />
     <ClCompile Include="MainFrm.cpp" />
@@ -555,6 +556,7 @@
     <ClInclude Include="CTableState.h" />
     <ClInclude Include="CTableTitle.h" />
     <ClInclude Include="CTitleEvaluator.h" />
+    <ClInclude Include="CUnconnectedReplayFrame.h" />
     <ClInclude Include="CValidator.h" />
     <ClInclude Include="CWhiteInfoBox.h" />
     <ClInclude Include="MD5_Checksum.h" />

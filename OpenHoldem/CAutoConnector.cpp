@@ -14,6 +14,7 @@
 
 #include "stdafx.h"
 #include "CAutoConnector.h"
+#include "CUnconnectedReplayFrame.h"
 
 #include <afxwin.h>
 #include "..\CTablemap\CTablemap.h"
@@ -34,6 +35,7 @@
 #include "CTableState.h"
 #include "CTablePositioner.h"
 #include "CVersionInfo.h"
+#include "CWatchdog.h"
 #include "DialogScraperOutput.h"
 
 #include "MainFrm.h"
@@ -156,22 +158,26 @@ void CAutoConnector::set_attached_hwnd(const HWND table) {
 }
 
 BOOL CALLBACK EnumProcTopLevelWindowList(HWND hwnd, LPARAM lparam) {
-	CString			title = "", winclass = "";
-	char				text[MAX_WINDOW_TITLE] = {0};
-	RECT				crect = {0};
+			char title[256];
+			GetWindowText(hwnd, title, sizeof(title));
+			char className[256];
+			GetClassName(hwnd, className, sizeof(className));
+			write_log(Preferences()->debug_autoconnector(), 
+				"[CAutoConnector] checking window hwnd handle [%d] title [%s] classname [%s]\n",
+				hwnd, title, className);
+
 	STableList	tablelisthold;
 	int					tablemap_index = (int)(lparam);
-
-	write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] EnumProcTopLevelWindowList(..)\n");
-	write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] Tablemap nr. %d\n", tablemap_index);
+	
   if (!IsWindowVisible(hwnd)) {
+	  write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] Window [%d] is not visible\n", hwnd);
     return true;
   }
   // Since OH 11.1.0 We do no longer check for (GetParent(hwnd) != NULL) 
   // because we want OpenHoldem to be able to connect to popups
   // e.g. to click a confirmation-button
   // or maybe even do more complicated hopper-tasks in the future.
-  write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] EnumProcTopLevelWindowList(..) found a window candidate...\n");
+  write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] EnumProcTopLevelWindowList - candidate found [%d]- Tablemap nr. [%d]\n", hwnd, tablemap_index);
 	// See if it matches the currently loaded table map
   if (Check_TM_Against_Single_Window(tablemap_index, hwnd)) { 
 		// Filter out served tables already here,
@@ -187,9 +193,22 @@ BOOL CALLBACK EnumProcTopLevelWindowList(HWND hwnd, LPARAM lparam) {
 			write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] Adding window candidate to the list: [%d]\n", hwnd);
 			tablelisthold.hwnd = hwnd;
       tablelisthold.tablemap_index = tablemap_index;
-			g_tlist.Add(tablelisthold);
+			g_tlist.Add(tablelisthold); 
 		}
 	}
+   // there is no benefit in try to shoot an offline frame for a minimized window
+   // check posted here as we don t want modify existing code and avoid 
+   // exporting data when not necessary
+  else if (WinIsMinimized(hwnd)) {
+	  write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] [%d] Window is minimized\n", hwnd);
+	  return true;
+  }
+   // if not match the scraper folder why not shot a replay a frame .....
+   // the problem is that the current function is not delcaread as part of this class
+   // for this reason we need to export the target window to elaborate it
+  else if (p_autoconnector->UnConnectedReplayFrameController(hwnd, className, title)) {
+	  write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] UnConnectedReplayFrame shooted for window: [%d]\n", hwnd);
+  }
   return true;  // keep processing through entire list of windows
 }
 
@@ -393,6 +412,148 @@ int CAutoConnector::SelectTableMapAndWindowAutomatically() {
 	// No appropriate table found
 	write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] No appropriate table found.\n");
 	return kUndefined;
+}
+
+bool CAutoConnector::UnConnectedReplayFrameController(const HWND hwnd, char* name_of_class, char* window_name) {
+	// This engine has to be enabled in the preferences (page "Replay frames", default: off)
+	if (!Preferences()->unconnected_replay_frames()) {
+		return false;
+	}
+	CUnconnectedReplayFrame curf;
+	// optimized to minimize the iteraction with the shared memory
+	// Old code: the disk space was checked here, before everything else, so with a full disk
+	// the warning came up for every visible window without a tablemap, even for a browser.
+	// Now we check it directly before the shot, only for windows that really need a frame.
+	//if (!curf.CheckForDiskFreeSpace()) {
+	//	write_log(k_always_log_errors, "[CAutoConnector] Not enough free space for shooting unconnected frames: [%d]\n", hwnd);
+	//	return false;
+	//}
+	//else if (!curf.CheckWindowForUnconnectedReplayFrame(hwnd, name_of_class, window_name)) {
+	if (!curf.CheckWindowForUnconnectedReplayFrame(hwnd, name_of_class, window_name)) {
+		write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] Window [%d] is not eligible for an offline replay frame\n", hwnd);
+		return false;
+	}
+	else if (p_sharedmem->WindowIspresentInList(hwnd)) {
+		write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] Frame already shooted for window [%d]\n", hwnd);
+		return false;
+	}
+	// EnumProcTopLevelWindowList() gets called once per tablemap, so up to now
+	// we only know that one single tablemap does not match.
+	// If any other tablemap matches then OH will connect to this table
+	// and we neither need an unconnected frame nor want to delay the connection.
+	for (int i = 0; i < p_tablemap_loader->NumberOfTableMapsLoaded(); ++i) {
+		if (Check_TM_Against_Single_Window(i, hwnd)) {
+			write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] Window [%d] matches tablemap nr. [%d], no unconnected frame\n", hwnd, i);
+			return false;
+		}
+	}
+	// Some clients (CoinPoker) need some seconds to draw a new table.
+	// Up to then the window is black: no frame and not added to the list,
+	// so we try it again at the next scan.
+	if (curf.WindowIsStillEmpty(hwnd)) {
+		write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] Window [%d] not drawn yet, trying again later\n", hwnd);
+		return false;
+	}
+	if (!curf.CheckForDiskFreeSpace()) {
+		write_log(k_always_log_errors, "[CAutoConnector] Not enough free space for shooting unconnected frames: [%d]\n", hwnd);
+		return false;
+	}
+	//curf.GetWindowDisplayAffinityValue(hwnd);
+	write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] Going to shot an unconnected replay frame for window: [%d]\n", hwnd);
+	curf.directoryPath = curf.CreateOfflineReplaySessionDirectoryIfNecessary();
+	if (!p_sharedmem->is_initialized_counter()) {
+		curf.counter = curf.GetExistingScreenshotCount(curf.directoryPath);
+		p_sharedmem->initialize_counter();
+		p_sharedmem->UpdateCounter(curf.counter);
+	}
+	else {
+		curf.counter = p_sharedmem->ReadCounter();
+	}
+	// the engine potentially do the scrape when the hndle exist
+	// but the bit map info are not displayed yet - we haven t update 
+	// neither the vector list nor the counter - busy_waiting 
+	// for guarantee the thread resume at the right time to avoid :
+	// - possible black or partial black scraper output
+	// - race condition by uncoordinated shared memory access
+	// Old code: the busy waiting kept one CPU core at 100% for the whole time.
+	// Sleep() is as safe here: this thread holds the autoconnector mutex during
+	// the complete Connect(), so no other instance can change the list or the counter.
+	// If a client needs more time to draw its window (black frame) then increase the value.
+	//curf.BusyWaiting(800);
+	// Only an unconnected instance gets here, so 1 second does not slow down any running table.
+	// With more than 15 new tables at once the watchdog of another instance
+	// would consider this one as frozen and kill it, so we have to shout "ALIVE!" here, too,
+	// as THF did in CFormulaParser::ParseFormula().
+	assert(p_watchdog != NULL);
+	p_watchdog->MarkThisInstanceAsAlive();
+	Sleep(1000);
+	// The window was only checked before the waiting and could be gone now.
+	// Shooting a closed window creates an empty bitmap (54 bytes, header only),
+	// a minimized one has no useful content. We neither update the counter nor the list,
+	// so a minimized window gets its frame later, once it is restored.
+	if (!IsWindow(hwnd) || WinIsMinimized(hwnd)) {
+		write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] Window [%d] closed or minimized while waiting, no frame\n", hwnd);
+		return false;
+	}
+	// hwnd vector for sharedmem from 0..49
+	// New code: first take a slot in the list, then shoot. Without a free slot we don't shoot,
+	// otherwise the same window would get shot again at every scan and fill the HDD.
+	// The list reuses the slots of closed windows, so it should never be full.
+	if (!p_sharedmem->InsertWindowInList(hwnd)) {
+		write_log(k_always_log_errors, "[CAutoConnector] HWND vector for list of collected windows full\n"
+			                           "[CAutoConnector] Impossible add the window [%d] to the list, no frame\n", hwnd);
+		// Safety net: should never happen, but if it does then the user has to know it.
+		// The box gets its own thread, so it blocks neither the heartbeat nor the autoconnector mutex.
+		// Only once per instance, otherwise every scan would open another box.
+		static bool warning_shown = false;
+		if (!warning_shown) {
+			warning_shown = true;
+			AfxBeginThread([](LPVOID) -> UINT {
+				MessageBox_Error_Warning("It appears that the vector used to keep trace of the unconnected frames is full.\n"
+					"No more frames will be created for new poker windows that do not match any TM\n"
+					"until some of the already collected windows get closed.\n"
+					"For more info please get in contact with the dev team\n",
+					"CUnconnectedReplayFramesShooter - SHARED MEMORY");
+				return 0;
+			}, NULL);
+		}
+		return false;
+	}
+	write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] Window [%d] added to the list of collected windows\n", hwnd);
+	// Only for the log, so don't even collect the data if the log is disabled
+	if (Preferences()->debug_autoconnector()) {
+		curf.PrintWindowDimensions(hwnd);
+	}
+	curf.filePath.Format("%s\\frame%06d.bmp", curf.directoryPath.GetString(), curf.counter);
+	curf.CaptureWindowBMP(hwnd, curf.filePath.GetString());
+	// once the correct access order is ensured by using
+	// busy_waiting instead of std sleep function 
+	// is possible access the memory and update all
+	p_sharedmem->IncrementCounter();
+	// Old code: the window was added to the list here, after the shot.
+	// If the list was full then the message box blocked the heartbeat of this instance
+	// while it was holding the autoconnector mutex: the other instances could not connect
+	// and after 15 seconds the watchdog of another instance killed this one as frozen.
+	//if (p_sharedmem->InsertWindowInList(hwnd)) {
+	//	write_log(Preferences()->debug_autoconnector(), "[CAutoConnector] Window [%d] added to the list of collected windows\n", hwnd);
+	//}
+	//// sharedmem and dynamic memory allocator are not friend (at least with stdl)
+	//// should never happen but anyay.....
+	//else {
+	//	write_log(k_always_log_errors, "[CAutoConnector] HWND vector for list of collected windows full\n"
+	//		                           "[CAutoConnector] Impossible add the window [%d] to the list\n", hwnd);
+	//	// At this point the engine could potentially fill the HDD with multiple and useless frames
+	//	// to avoid this we emit a runtime msgbox error here that :
+	//	// - will not stop or broke any running istances
+	//	// - will keep the current isntnce awaiting input by warning the user
+	//	MessageBox_Error_Warning("It appears that the vector used to keep trace of the unconnected frames is full.\n"
+	//		"A total istances restart is required to clean up the vector otherwise multiple frames \n"
+	//		"will be created for all poker window that will not match any TM and are not\n"
+	//		"added to the vector yet - at least until all OH instances are restarted -\n"
+	//		"For more info please get in contact with the dev team\n",
+	//		"CUnconnectedReplayFramesShooter - SHARED MEMORY");
+	//}
+	return true;
 }
 
 double CAutoConnector::SecondsSinceLastFailedAttemptToConnect() {

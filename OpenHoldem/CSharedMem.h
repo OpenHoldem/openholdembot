@@ -43,6 +43,13 @@ class CSharedMem : public CSpaceOptimizedGlobalObject {
 	void MarkPokerWindowAsAttached(HWND Window);
 	void RememberTimeOfLastFailedAttemptToConnect();
 	time_t GetTimeOfLastFailedAttemptToConnect();
+	bool WindowIspresentInList(HWND window);
+	bool InsertWindowInList(HWND window);
+	bool is_initialized_counter();
+	int ReadCounter();
+	void IncrementCounter();
+	void initialize_counter();
+	void UpdateCounter(int new_value);
 	// Used for the table positioner
 	HWND *GetDenseListOfConnectedPokerWindows();
 	int  SizeOfDenseListOfAttachedPokerWindows();

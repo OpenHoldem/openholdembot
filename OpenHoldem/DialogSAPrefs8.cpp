@@ -71,8 +71,23 @@ BOOL CDlgSAPrefs8::OnInitDialog() {
 	m_MaxFramesSpin.SetRange(1, 1000);
 	m_MaxFramesSpin.SetPos(Preferences()->replay_max_frames());
 	m_MaxFramesSpin.SetBuddy(&m_MaxFrames);
+	CheckDlgButton(IDC_UNCONNECTED_REPLAY_FRAMES, Preferences()->unconnected_replay_frames() ? BST_CHECKED : BST_UNCHECKED);
+	m_ToolTip.Create(this);
+	m_ToolTip.SetMaxTipWidth(600); // required for multiple lines
+	m_ToolTip.SetDelayTime(TTDT_AUTOPOP, 20000); // milliseconds, the default of 5 seconds is too short
+	m_ToolTip.AddTool(GetDlgItem(IDC_UNCONNECTED_REPLAY_FRAMES),
+		"Takes one picture of each known poker window that does not match any tablemap.\n"
+		"Useful to build the first tablemap for a new table.\n"
+		"The pictures are stored in the folder \"offlinereplay\".\n"
+		"Only works while this OpenHoldem is not connected to a table.");
   return TRUE;  // return TRUE unless you set the focus to a control
 	// EXCEPTION: OCX Property Pages should return FALSE
+}
+
+// Tooltips need the mouse-messages of the controls
+BOOL CDlgSAPrefs8::PreTranslateMessage(MSG* pMsg) {
+	m_ToolTip.RelayEvent(pMsg);
+	return CSAPrefsSubDlg::PreTranslateMessage(pMsg);
 }
 
 void CDlgSAPrefs8::OnOK() {
@@ -93,5 +108,6 @@ void CDlgSAPrefs8::OnOK() {
   }
   m_MaxFrames.GetWindowText(text);
 	Preferences()->SetValue(k_prefs_replay_max_frames, atoi(text.GetString()));
+	Preferences()->SetValue(k_prefs_unconnected_replay_frames, IsDlgButtonChecked(IDC_UNCONNECTED_REPLAY_FRAMES) == BST_CHECKED);
   CSAPrefsSubDlg::OnOK();
 }

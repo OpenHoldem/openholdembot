@@ -668,10 +668,12 @@ BEGIN
                     "Button",BS_AUTORADIOBUTTON,7,52,147,8
     CONTROL         "On change in table state",IDC_RECORD_EVERY_CHANGE,
                     "Button",BS_AUTORADIOBUTTON,7,68,143,10
+    CONTROL         "Shoot poker windows without a tablemap",IDC_UNCONNECTED_REPLAY_FRAMES,
+                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,7,87,190,10
     LTEXT           "Maximum frames to store ",IDC_STATIC,4,103,96,8
     EDITTEXT        IDC_MAXFRAMES,100,101,50,12,ES_AUTOHSCROLL | ES_NUMBER
     CONTROL         "",IDC_MAXFRAMES_SPIN,"msctls_updown32",UDS_SETBUDDYINT | UDS_ARROWKEYS | UDS_NOTHOUSANDS,150,101,11,12
-    LTEXT           "If you want to shoot replay-frames for a completely new casino you will need at least a very minimalistic tablemap with correct sizes and title-string to connect to the table.",IDC_STATIC,4,130,186,37
+    LTEXT           "For a completely new casino you can enable the option above: OpenHoldem then shoots one frame of each known poker window without a tablemap (folder ""offlinereplay""). Otherwise you need at least a minimalistic tablemap to connect.",IDC_STATIC,4,130,186,45
     LTEXT           "Replay-frames are a combination of images (bitmaps) and HTML-files with additional info. If you get asked for replay-frames for trouble-shooting please include both.",IDC_STATIC,4,180,186,37
 END
 

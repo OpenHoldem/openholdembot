@@ -111,6 +111,8 @@ const int kGametypeFL      =  2;
 
 // Session IDS (max number of tables)
 static const int MAX_SESSION_IDS = 25;
+// Off line replay frame number for sharedmem
+static const int MAX_UNCONNECT_RF = 50;
 
 // buttons and other scraper constants
 const int k_max_number_of_buttons = 36;      // Indexed as 0..9, A..Z

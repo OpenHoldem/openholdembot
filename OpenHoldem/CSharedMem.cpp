@@ -7,8 +7,33 @@
 //
 //******************************************************************************
 //
-// Purpose: Synchronization, mainly info about connected tables
-//   for the auto-connector
+// Purpose: Synchronization, mainly info about connected and unconected tables
+//   for the auto-connector and the offline replay frame shooter 
+//   (CUnconnectedReplayFrame)
+//
+// Synchronization: who protects what?
+//   * ENT (m_critsec) only protects against other threads of the SAME instance.
+//     m_critsec is a normal class member, it is not located in the shared memory.
+//     Every OpenHoldem has its own one, so it never blocks other instances.
+//   * The autoconnector-mutex is a named Windows mutex, locked by
+//     CAutoConnector::Connect() and CAutoConnector::Disconnect().
+//     It protects against other instances and against other threads.
+//   Everything that gets called from inside Connect() is safe because of the mutex,
+//   e.g. the list of collected windows and the counter for the unconnected frames.
+//   Outside of Connect() and Disconnect() ENT alone is NOT enough: two instances
+//   could use the same slot or the same frame number at the same time.
+//   Whoever needs these functions there has to lock the mutex, too.
+//
+//
+// The shared memory only gets shared between instances of the SAME exe-file.
+//   Instances that got started from different folders don't share this memory,
+//   and neither does a renamed copy of the exe in the same folder:
+//   every exe-file has its own shared memory.
+//   Only the named mutexes still work, if the mutex name in the ini-files is the same.
+//   Such instances don't know each other: they could connect to the same table
+//   and they use separate lists and counters for the unconnected frames.
+//   So always start all instances from the same exe-file.
+//   The shared memory is empty again once the last instance got closed.
 //
 //******************************************************************************
 
@@ -20,6 +45,7 @@
 #include "CSessionCounter.h"
 #include "CSymbolEngineRandom.h"
 #include "..\DLLs\WindowFunctions_DLL\window_functions.h"
+
 
 #define ENT CSLock lock(m_critsec);
 
@@ -42,10 +68,16 @@
 __declspec(allocate(kOpenHoldemSharedmemorySegment)) static	HWND	 attached_poker_windows[MAX_SESSION_IDS] = { NULL };	// for the auto-connector
 __declspec(allocate(kOpenHoldemSharedmemorySegment)) static	time_t last_failed_attempt_to_connect;	// last time any instance failed; to avoid superflous attempts by other instances of OH
 __declspec(allocate(kOpenHoldemSharedmemorySegment)) static	int		 session_ID_of_last_instance_that_failed_to_connect;
-__declspec(allocate(kOpenHoldemSharedmemorySegment)) static	HWND	 dense_list_of_attached_poker_windows[MAX_SESSION_IDS] = { NULL }; // for the table positioner
+// Old code: no room for the terminating NULL if all MAX_SESSION_IDS tables are connected.
+//__declspec(allocate(kOpenHoldemSharedmemorySegment)) static	HWND	 dense_list_of_attached_poker_windows[MAX_SESSION_IDS] = { NULL }; // for the table positioner
+// New code: one more element, so that there is always room for the terminating NULL.
+__declspec(allocate(kOpenHoldemSharedmemorySegment)) static	HWND	 dense_list_of_attached_poker_windows[MAX_SESSION_IDS + 1] = { NULL }; // for the table positioner
 __declspec(allocate(kOpenHoldemSharedmemorySegment)) static	int		 size_of_dense_list_of_attached_poker_windows;
 __declspec(allocate(kOpenHoldemSharedmemorySegment)) static	int		 CRC_of_main_mutexname;
 __declspec(allocate(kOpenHoldemSharedmemorySegment)) static	int    openholdem_PIDs[MAX_SESSION_IDS] = { NULL }; // process IDs for popup-blocker
+__declspec(allocate(kOpenHoldemSharedmemorySegment)) static HWND	 list_of_collected_poker_windows[MAX_UNCONNECT_RF] = { NULL }; // for the offline replay frame shooter
+__declspec(allocate(kOpenHoldemSharedmemorySegment)) static	int    value_counter_sh = NULL;
+__declspec(allocate(kOpenHoldemSharedmemorySegment)) static	bool   inizialization_counter = NULL;
 
 #pragma data_seg()
 #pragma comment(linker, "/SECTION:.ohshmem,RWS")		// RWS: read, write, shared
@@ -127,6 +159,71 @@ time_t CSharedMem::GetTimeOfLastFailedAttemptToConnect() {
 	return last_failed_attempt_to_connect;
 }
 
+bool CSharedMem::is_initialized_counter() {
+	ENT;
+		return inizialization_counter;
+}
+
+int CSharedMem::ReadCounter() {
+	ENT;
+	return value_counter_sh;
+}
+
+void CSharedMem::IncrementCounter() {
+	ENT;
+		value_counter_sh++;
+}
+
+void CSharedMem::initialize_counter() {
+	ENT;
+	inizialization_counter = true;
+}
+
+void CSharedMem::UpdateCounter(int existing_shot) {
+	ENT;
+	value_counter_sh = existing_shot;
+}
+
+bool CSharedMem::WindowIspresentInList(HWND window) {
+	ENT;
+	for (int i = 0; i < MAX_UNCONNECT_RF; i++) {
+		if (list_of_collected_poker_windows[i] == window) {
+			// Window found. Already collected as offline RF.
+			write_log(Preferences()->debug_sharedmem(), "[CSharedMem] The window candidate for the offline RF already present in list [%d]\n", window);
+			return true;
+		}
+	}
+	return false;
+}
+
+bool CSharedMem::InsertWindowInList(HWND window) {
+	ENT;
+	// Old code: only slots that were never used counted as free, so the list got full
+	// after MAX_UNCONNECT_RF windows, even if nearly all of them were already closed.
+	//if (list_of_collected_poker_windows[MAX_UNCONNECT_RF - 1] != NULL) {
+	//	return false;
+	//}
+	//
+	//for (int i = 0; i < MAX_UNCONNECT_RF; i++) {
+	//	if (list_of_collected_poker_windows[i] == NULL) {
+	//		write_log(Preferences()->debug_sharedmem(), "[CSharedMem] Adding window [%d] to the list of collected poker windows\n", window);
+	//		list_of_collected_poker_windows[i] = window;
+	//		break;
+	//	}
+	//}
+	//return true;
+	// New code: a slot is free if it was never used or if its window does no longer exist.
+	// This way the list only gets full with MAX_UNCONNECT_RF windows open at the same time.
+	for (int i = 0; i < MAX_UNCONNECT_RF; i++) {
+		if (list_of_collected_poker_windows[i] == NULL || !IsWindow(list_of_collected_poker_windows[i])) {
+			write_log(Preferences()->debug_sharedmem(), "[CSharedMem] Adding window [%d] to the list of collected poker windows\n", window);
+			list_of_collected_poker_windows[i] = window;
+			return true;
+		}
+	}
+	return false;
+}
+
 HWND *CSharedMem::GetDenseListOfConnectedPokerWindows() {
 	ENT;
 	// Some functions like TileWindows() and CascadeWindows()
@@ -147,6 +244,16 @@ HWND *CSharedMem::GetDenseListOfConnectedPokerWindows() {
 	return dense_list_of_attached_poker_windows;
 }
 
+// This list is only needed to tile the tables, see TileSingleWindow().
+// Tiling is probably no longer really necessary: since Windows 8 the desktop composition
+// can't be turned off any more, so windows don't get drawn directly to the screen,
+// but to off-screen surfaces. A table can therefore be scraped even if it is
+// completely covered by other windows (tested with GetDC() + BitBlt() on Windows 10 22H2).
+// It only must not be minimized. And the mouse DLL brings the table
+// to the foreground before it clicks.
+// Without desktop composition (e.g. Windows 7 without Aero) tables still must not overlap.
+//   https://learn.microsoft.com/en-us/windows/win32/dwm/dwm-overview
+//   https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmenablecomposition
 void CSharedMem::CreateDenseListOfConnectedPokerWindows() {
 	write_log(Preferences()->debug_table_positioner(), "[CSharedMem] CreateDenseListOfConnectedPokerWindows()\n");
 	int size_of_list = 0;
@@ -157,6 +264,11 @@ void CSharedMem::CreateDenseListOfConnectedPokerWindows() {
 			size_of_list++;
 		}
 	}
+	// TileSingleWindow() does not know the size of the list, it reads up to the first NULL.
+	// Without this line old tables that are already closed stayed at the end of the list
+	// if there are less tables than before. GetWindowRect() fails for a closed table,
+	// so the new table got placed with random coordinates.
+	dense_list_of_attached_poker_windows[size_of_list] = NULL;
 	write_log(Preferences()->debug_table_positioner(), "[CSharedMem] Total tables %i\n", size_of_list);
 	// Only at the very end update the size of the list.
 	// This helps to avoid potential race-conditions,
@@ -230,7 +342,7 @@ int CSharedMem::LowestUnconnectedSessionID() {
   for (int i = 0; i < MAX_SESSION_IDS; ++i) {
     if (openholdem_PIDs[i] == 0) {
       // ID not used (bot probably terminated)
-      write_log(Preferences()->debug_sharedmem(), "[CSharedMem] ID %i not runing\n", i);
+      write_log(Preferences()->debug_sharedmem(), "[CSharedMem] ID %i not running\n", i);
       continue;
     }
     if (attached_poker_windows[i] == NULL) {
@@ -282,8 +394,21 @@ bool isProcessRunning(DWORD processID)
   if (HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processID))
   {
     DWORD exitCodeOut;
+    // Old code: it returned without closing the handle we got from OpenProcess().
+    // The watchdog calls this function at every heartbeat for every running
+    // OpenHoldem (itself included), so one handle per call stayed open
+    // until OpenHoldem got closed.
+    //if (GetExitCodeProcess(process, &exitCodeOut) != 0)
+    //{
+    //  // Return if the process is still active
+    //  return exitCodeOut == STILL_ACTIVE;
+    //}
+    // New code: ask first, then close the handle, then return the answer.
+    // This way the handle gets closed in every case, also if the question fails.
     // GetExitCodeProcess returns zero on failure
-    if (GetExitCodeProcess(process, &exitCodeOut) != 0)
+    BOOL success = GetExitCodeProcess(process, &exitCodeOut);
+    CloseHandle(process);
+    if (success != 0)
     {
       // Return if the process is still active
       return exitCodeOut == STILL_ACTIVE;

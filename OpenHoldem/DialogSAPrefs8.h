@@ -32,6 +32,7 @@ protected:
 	virtual void DoDataExchange(CDataExchange* pDX);	// DDX/DDV support
 	virtual BOOL OnInitDialog();
 	virtual void OnOK();
+	virtual BOOL PreTranslateMessage(MSG* pMsg);
 
 	enum { IDD = IDD_SAPREFS8 };
 public:
@@ -41,6 +42,7 @@ public:
 	CButton m_RecordEveryChange;
 	CEdit m_MaxFrames;
 	CSpinButtonCtrl m_MaxFramesSpin;
+	CToolTipCtrl m_ToolTip;
 };
 
 

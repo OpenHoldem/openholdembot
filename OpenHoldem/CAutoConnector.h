@@ -30,6 +30,7 @@ class CAutoConnector: public CSpaceOptimizedGlobalObject {
   bool IsConnectedToAnything();
   bool IsConnectedToExistingWindow();
   bool IsConnectedToGoneWindow();
+  bool UnConnectedReplayFrameController(const HWND hwnd, char* name_of_class, char* window_name);
  public:
 	// public accessors
 	const HWND attached_hwnd()    { return _attached_hwnd; }

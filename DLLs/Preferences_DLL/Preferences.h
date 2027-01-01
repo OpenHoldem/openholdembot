@@ -123,6 +123,7 @@ enum {
   k_prefs_configurationcheck_font_settings,
   k_prefs_handhistory_generator_enable,
   k_prefs_observer_mode,
+  k_prefs_unconnected_replay_frames,
   k_prefs_simple_window_title,
   k_prefs_table_positioner_always_keep_position,
   // Int values
@@ -199,6 +200,7 @@ public:
   // Replay Frames
   const int replay_record() { return prefs_numerical_values[k_prefs_replay_record]; }
   const int replay_max_frames() { return prefs_numerical_values[k_prefs_replay_max_frames]; }
+  const bool unconnected_replay_frames() { return prefs_numerical_values[k_prefs_unconnected_replay_frames]; }
   // Poker Tracker
   LPCSTR pt_ip_addr() { return NonEmptyStringValueElseDefault(k_prefs_pt_ip_addr); }
   LPCSTR pt_port()    { return NonEmptyStringValueElseDefault(k_prefs_pt_port); }
