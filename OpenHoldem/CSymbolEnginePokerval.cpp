@@ -707,7 +707,7 @@ int CSymbolEnginePokerval::CalculatePokerval(HandVal hv, int n, int *pcb, int ca
 				(StdDeck_RANK(card0) == HandVal_THIRD_CARD(hv) ||
 				 StdDeck_RANK(card1) == HandVal_THIRD_CARD(hv)))
 		{
-			bits |= (1<<1);
+			bits |= (1<<0);
 		}
 		break;
 
