@@ -48,7 +48,6 @@ public:
 	int nplayerscallshort() { return _nplayerscallshort; }
 	int nopponentsbetting() { return _nopponentsbetting; }
 	int nopponentsfolded() { return _nopponentsfolded; }
-	int nopponentsfoldedround() { return bitcount(_foldbits[BETROUND]); }
 	int nopponentschecking() { return _nopponentschecking; }
 private:
 	void CalculateFoldBits();

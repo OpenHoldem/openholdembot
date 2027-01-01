@@ -19,56 +19,51 @@
 
 #include "CSymbolEngineActiveDealtPlaying.h"
 #include "CSymbolEngineChipAmounts.h"
+#include "CSymbolEngineIsOmaha.h"
 #include "CSymbolEngineTableLimits.h"
 #include "CSymbolEngineUserchair.h"
-#include "CSymbolEngineChecksBetsFolds.h"
 #include "..\CTablemap\CTablemap.h"
 #include "FloatingPoint_Comparisions.h"
 
 
-const char* const k_hist_sym_strings[24]/*!!!k_hist_sym_count]*/ = {
+const char* const k_hist_sym_strings[k_hist_sym_count] = {
+	// The first symbols open no warning at Omaha,
+	// their number is k_hist_sym_count_omaha.
 	// CHIP AMOUNTS (21)
 	"balance",
 	"balance0", "balance1", "balance2", "balance3", "balance4",
 	"balance5", "balance6", "balance7", "balance8", "balance9",
 	"stack0", "stack1", "stack2", "stack3", "stack4",
 	"stack5", "stack6", "stack7", "stack8", "stack9",
+	// PROBABILITIES (3)
+	// Calculated for Hold'em only, but without a warning at Omaha
+	"prwin", "prlos", "prtie",
+	// The symbols below are for Hold'em only
 	// FLUSHES SETS STRAIGHTS (16)
-	/*"nsuited", 	"nsuitedcommon", "tsuit", "tsuitcommon", "nranked",
+	"nsuited", 	"nsuitedcommon", "tsuit", "tsuitcommon", "nranked",
 	"nrankedcommon", "trank", "trankcommon", "nstraight", "nstraightcommon",
 	"nstraightfill", "nstraightfillcommon", "nstraightflush",
 	"nstraightflushcommon", "nstraightflushfill", "nstraightflushfillcommon",
-	*/
-	// PROBABILITIES (3)
-	"prwin", "prlos", "prtie",
 	//POKER VALUES (5)
-	/*"pokerval", "pokervalplayer", "pokervalcommon", "pcbits", "npcbits",
-	*/
+	"pokerval", "pokervalplayer", "pokervalcommon", "pcbits", "npcbits",
 	//HAND TESTS (12)
-	/*"ishandup", "ishandupcommon", "ishicard", "isonepair", "istwopair", "isthreeofakind",
+	"ishandup", "ishandupcommon", "ishicard", "isonepair", "istwopair", "isthreeofakind",
 	"isstraight", "isflush", "isfullhouse", "isfourofakind", "isstraightflush", "isroyalflush",
-	*/
 	//POCKET/COMMON TESTS (5)
-	/*"ishipair", "islopair", "ismidpair", "ishistraight", "ishiflush",
-	*/
+	"ishipair", "islopair", "ismidpair", "ishistraight", "ishiflush",
 	//(UN)KNOWN CARDS (1)
-	/*"ncardsbetter",
-	*/
+	"ncardsbetter",
 	//NHANDS (6)
-	/*"nhands", "nhandshi", "nhandslo", "nhandsti", "prwinnow", "prlosnow",
-	*/
+	"nhands", "nhandshi", "nhandslo", "nhandsti", "prwinnow", "prlosnow",
 	//RANK BITS (8)
-	/*"rankbits", "rankbitscommon", "rankbitsplayer", "rankbitspoker", "srankbits",
+	"rankbits", "rankbitscommon", "rankbitsplayer", "rankbitspoker", "srankbits",
 	"srankbitscommon", "srankbitsplayer", "srankbitspoker",
-	*/
 	//RANK HI (8)
-	/*"rankhi", "rankhicommon", "rankhiplayer", "rankhipoker", "srankhi", "srankhicommon",
+	"rankhi", "rankhicommon", "rankhiplayer", "rankhipoker", "srankhi", "srankhicommon",
 	"srankhiplayer", "srankhipoker",
-	*/
 	//RANK LO (8)
-	/*"ranklo", "ranklocommon", "rankloplayer", "ranklopoker", "sranklo", "sranklocommon",
+	"ranklo", "ranklocommon", "rankloplayer", "ranklopoker", "sranklo", "sranklocommon",
 	"srankloplayer", "sranklopoker",
-	*/
 };
 
 CSymbolEngineHistory::CSymbolEngineHistory() {
@@ -77,13 +72,14 @@ CSymbolEngineHistory::CSymbolEngineHistory() {
 	// we assure correct ordering by checking if they are initialized.
 	assert(p_engine_container->symbol_engine_active_dealt_playing() != NULL);
 	assert(p_engine_container->symbol_engine_chip_amounts() != NULL);
+	assert(p_engine_container->symbol_engine_isomaha() != NULL);
 	assert(p_engine_container->symbol_engine_tablelimits() != NULL);
 	assert(p_engine_container->symbol_engine_userchair() != NULL);
 	// Making sure that _hist_sym_count is correct,
 	// to avoid array overflows later if we remove symbols
 	// without adapting the counter.
 	// Last index is (_hist_sym_count - 1).
-	//!!!assert(k_hist_sym_strings[k_hist_sym_count - 1] != NULL);
+	assert(k_hist_sym_strings[k_hist_sym_count - 1] != NULL);
 }
 
 CSymbolEngineHistory::~CSymbolEngineHistory() {}
@@ -100,6 +96,7 @@ void CSymbolEngineHistory::UpdateOnHandreset() {
 	write_log(Preferences()->debug_symbolengine(),
 		"[SymbolEngineHistory] Update on handreset\n");
 	_prevaction = k_prevaction_undefined;
+	_playersthisroundbits = 0;
 	// Element 0 is unused
 	for (int i = 0; i<(kNumberOfBetrounds + 1); ++i) {
 		_nplayersround[i] = 0;
@@ -108,13 +105,14 @@ void CSymbolEngineHistory::UpdateOnHandreset() {
 			_autoplayer_actions[i][j] = 0;
 		}
 		// History-smbols
-		for (int j = 0; j<24 /*!!!k_hist_sym_count*/; ++j) {
+		for (int j = 0; j<k_hist_sym_count; ++j) {
 			_hist_sym[j][i] = 0.0;
 		}
 	}
 }
 
 void CSymbolEngineHistory::UpdateOnNewRound() {
+	_playersthisroundbits = 0;
 }
 
 void CSymbolEngineHistory::UpdateOnMyTurn() {
@@ -124,6 +122,9 @@ void CSymbolEngineHistory::UpdateOnMyTurn() {
 }
 
 void CSymbolEngineHistory::UpdateOnHeartbeat() {
+	// Collecting the players of this street at every heartbeat,
+	// because somebody might fold before it is our turn.
+	_playersthisroundbits |= p_engine_container->symbol_engine_active_dealt_playing()->playersplayingbits();
 	// Updating here only if the user is no longer playing
 	// At random heartbeats we don#t have stable frames;
 	// this can lead to ugly misscrapes, for example
@@ -220,17 +221,28 @@ void CSymbolEngineHistory::CalculateHistory() {
 	write_log(Preferences()->debug_symbolengine(),
 		"[SymbolEngineHistory] Update on my turn\n");
 	int	betround = p_betround_calculator->betround();
-	for (int i = 0; i<24/*!!!k_hist_sym_count*/; ++i) {
+	// All 93 symbols at Hold'em, but only the first ones at Omaha:
+	// there many of the others would open a warning at every turn.
+	int number_of_symbols = k_hist_sym_count;
+	if (p_engine_container->symbol_engine_isomaha()->isomaha()) {
+		number_of_symbols = k_hist_sym_count_omaha;
+	}
+	for (int i = 0; i<number_of_symbols; ++i) {
 		double result;
 		p_engine_container->EvaluateSymbol(k_hist_sym_strings[i], &result);
 		_hist_sym[i][betround] = result;
 	}
 
-	if (_nplayersround[BETROUND] == 0) {
-		_nplayersround[BETROUND] =
-			p_engine_container->symbol_engine_active_dealt_playing()->nplayersplaying() +
-			p_engine_container->symbol_engine_checks_bets_folds()->nopponentsfoldedround();
-	}
+	// nplayersround is the number of players that began the betting round.
+	// We count all chairs that have been seen with cards on this street,
+	// because somebody might fold before it is our turn.
+	// Example: 3 players see the flop, the first one bets, the second one folds,
+	// then it is our turn: nplayersround2 has to be 3.
+	// MAX, because an animation might hide some cards at our first turn.
+	// https://maxinmontreal.com/forums/viewtopic.php?t=21955&start=60
+	// https://maxinmontreal.com/forums/viewtopic.php?t=24551
+	_playersthisroundbits |= p_engine_container->symbol_engine_active_dealt_playing()->playersplayingbits();
+	_nplayersround[BETROUND] = MAX(_nplayersround[BETROUND], bitcount(_playersthisroundbits));
 	double maxbet = 0.0;
 	for (int i = 0; i<p_tablemap->nchairs(); i++) {
 		// Be careful: in some cases it might be that name user folds,
@@ -256,7 +268,7 @@ void CSymbolEngineHistory::CalculateHistory() {
 double CSymbolEngineHistory::HistorySymbol(const CString sym, const int round) {
 	write_log(Preferences()->debug_symbolengine(),
 		"[SymbolEngineHistory] Looking up %s for round %i\n", sym, round);
-	for (int i = 0; i<24/*!!!k_hist_sym_count*/; i++) {
+	for (int i = 0; i<k_hist_sym_count; i++) {
 		if (memcmp(sym, k_hist_sym_strings[i], strlen(sym)) == 0 && strlen(sym) == strlen(k_hist_sym_strings[i])) {
 			return _hist_sym[i][round];
 		}
@@ -404,7 +416,7 @@ CString CSymbolEngineHistory::SymbolsProvided() {
 	list += RangeOfSymbols("didbetsizeround%i", kBetroundPreflop, kBetroundRiver);
 	list += RangeOfSymbols("nplayersround%i", kBetroundPreflop, kBetroundRiver);
 	list += RangeOfSymbols("nbetsround%i", kBetroundPreflop, kBetroundRiver);
-	for (int i = 0; i<24; /*!!!k_hist_sym_count*/ ++i) {
+	for (int i = 0; i<k_hist_sym_count; ++i) {
 		CString new_history_symbol;
 		new_history_symbol.Format("hi_%s%%i", k_hist_sym_strings[i]);
 		list += RangeOfSymbols(new_history_symbol, kBetroundPreflop, kBetroundRiver);

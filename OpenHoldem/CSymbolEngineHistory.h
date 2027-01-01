@@ -19,6 +19,8 @@
 #include "CSymbolEngineUserChair.h"
 
 const int k_hist_sym_count = 93; 
+// At Omaha we store only the first ones, they open no warning there
+const int k_hist_sym_count_omaha = 24;
 
 class CSymbolEngineHistory: public CVirtualSymbolEngine {
  public:
@@ -68,6 +70,8 @@ class CSymbolEngineHistory: public CVirtualSymbolEngine {
 	// Element 0 is unused
 	// Elements 1..4 are for the 4 betrounds
 	int _nplayersround[kNumberOfBetrounds + 1];		
+	// All chairs that have been seen with cards on the current street
+	int _playersthisroundbits;
 	int _botslastaction[kNumberOfBetrounds + 1];		
 	double _nbetsround[kNumberOfBetrounds + 1];
 	// Autoplayer-actions for the 4 bet-rounds
@@ -75,7 +79,10 @@ class CSymbolEngineHistory: public CVirtualSymbolEngine {
 	// Second dimension: only some actions are really used,
 	//   but it does not hurt to have a simple and extensible interface.
 	//   "betpot" gets treated as swag, etc.
-	int _autoplayer_actions[kNumberOfBetrounds + 1][k_autoplayer_function_fold];
+	// Fold is the last action we store, so we need fold + 1 elements.
+	// With one element less the fold-element of the river
+	// was the next member in memory.
+	int _autoplayer_actions[kNumberOfBetrounds + 1][k_autoplayer_function_fold + 1];
  private:
   // Remebering symbol values of former streets
   // Index 0 is unused
